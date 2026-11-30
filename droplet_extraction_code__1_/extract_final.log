@@ -1,0 +1,11 @@
+skeleton px before/after spur pruning (8): 44641 -> 42966
+mask px 74154, skeleton px 42966
+Q (droplets = cells of drainage) range 21.7 44816.5
+
+--- network Q>=100: 33399 skeleton px (~8350 cells of channel)
+ drains to a terminal (no cycles): 0.9995
+ terminals: 113; of these within 3 cells of border: 38; interior dead-ends: 75
+ px whose path ends at the border: 0.9917
+ Q monotonicity over links: median ratio down/up 1.005; ratio<0.9: 0.0081; <0.7: 0.0007; <0.5: 0.0003
+ endpoints (1 nbr): 717, junction px (>=3 nbr): 3724
+ connected components: 102
