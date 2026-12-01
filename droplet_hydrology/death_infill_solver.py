@@ -1193,6 +1193,7 @@ def build_death_attenuated_dag(
         node_sink=node_sink,
         droplet_root=droplet_root,
         droplet_fate=d_fate,
+        droplet_end=d_end,
         reaches_edge=reaches_edge,
         reaches_sink=reaches_sink,
         Q_outlet_dag=q_out_dag,

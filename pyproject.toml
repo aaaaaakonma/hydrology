@@ -7,6 +7,8 @@ name = "droplet-hydrology"
 version = "0.1.0"
 description = "Continuous droplet hydrology, depression trees, and coupled erosion."
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["numpy", "scipy", "matplotlib"]
 
 [project.optional-dependencies]
