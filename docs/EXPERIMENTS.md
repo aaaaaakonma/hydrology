@@ -1,18 +1,18 @@
 # Droplet Hydrology — Hypotheses, Verified Results & Lessons Learned
 
-This document records pre-registered hypotheses, exact `[RUN]` verification results, falsified claims (`[RETRACTION]`), and architectural takeaways from testing the original codebase ([Readme.md](Readme.md)) and the benchmark suite in [benchmarks/](benchmarks/). It follows the provenance and rigor standards in [GEMINI.md](GEMINI.md).
+This document records pre-registered hypotheses, exact `[RUN]` verification results, falsified claims (`[RETRACTION]`), and architectural takeaways from testing the original prototype codebase (`bowl_test_code/` and `droplet_extraction_code__1_/`) and the benchmark suite in [benchmarks/](../benchmarks/). It follows the provenance and rigor standards in [GEMINI.md](../GEMINI.md). (Historical references to `Readme.md` in §1 below refer to the original baseline hand-off document prior to its rewrite as the project README.)
 
 ---
 
 ## 1. Baseline Audit & Reproduction (`bowl_test_code/` & `droplet_extraction_code__1_/`)
 
 ### 1.1 Environment & Reproducibility `[RUN]`
-- **Bowl suite** (`bowl.py`, `storm.py`, `check1.py`, `check2.py`, `check3.py`, `figs.py`): all 6 scripts exited `0` in an isolated scratch directory and reproduced [Readme.md](Readme.md) §3.7 (`A(floor)=317`, `A(spill)=15800`, `V(spill)=174062`, `31,599` lake droplets vs `31,397` interior cells = `1.0064`, `0` capped, `max |predicted - ODE| = 3.6948e-13`; `storm.py` closure error `4.53e-09`; `check2.py` Euler `max|dh|` halving from `0.14948` at `dt=0.02` to `0.00938` at `dt=0.00125`).
-- **Droplet field tests** (`diag4.py`, `sim2.py`): exited `0` and matched [Readme.md](Readme.md) (`diag4.py`: `p=1.0` reached `0.676` / `within3=0.977`, `p=2.0` reached `0.840` / `within3=0.983`; `sim2.py`: `344×403 = 138,632` cells, `8,758` filled (`6.32%`), `[1.0, 0.0, 0.0]` outlet/cap/stall in `33s`, `occ.max() = 43,496`).
+- **Bowl suite** (`bowl.py`, `storm.py`, `check1.py`, `check2.py`, `check3.py`, `figs.py`): all 6 scripts exited `0` in an isolated scratch directory and reproduced the original hand-off §3.7 (`A(floor)=317`, `A(spill)=15800`, `V(spill)=174062`, `31,599` lake droplets vs `31,397` interior cells = `1.0064`, `0` capped, `max |predicted - ODE| = 3.6948e-13`; `storm.py` closure error `4.53e-09`; `check2.py` Euler `max|dh|` halving from `0.14948` at `dt=0.02` to `0.00938` at `dt=0.00125`).
+- **Droplet field tests** (`diag4.py`, `sim2.py`): exited `0` and matched the original hand-off (`diag4.py`: `p=1.0` reached `0.676` / `within3=0.977`, `p=2.0` reached `0.840` / `within3=0.983`; `sim2.py`: `344×403 = 138,632` cells, `8,758` filled (`6.32%`), `[1.0, 0.0, 0.0]` outlet/cap/stall in `33s`, `occ.max() = 43,496`).
 - **Not run:** `extract.py`, `final.py`, `qtable.py` (`ModuleNotFoundError: No module named 'skimage'` in base Python 3.13); audited by inspection alongside `extract_final.log`.
 
 ### 1.2 Code Audit Findings (Verified by Inspection & Targeted Runs)
-1. **Undocumented `max3x3` window in `final.py`:** `final.py` divides `Q` by `ndi.maximum_filter(mfd, 3)` and `ndi.maximum_filter(d8, 3)`, which was omitted from [Readme.md](Readme.md) §3.5's table header. Near confluences, comparing a tributary pixel against an adjacent trunk's `3×3` max depresses `p10`; on `Q ≥ 10,000`, coalesced droplets vs dispersed MFD inflate `p90` (`1.81`).
+1. **Undocumented `max3x3` window in `final.py`:** `final.py` divides `Q` by `ndi.maximum_filter(mfd, 3)` and `ndi.maximum_filter(d8, 3)`, which was omitted from the original hand-off §3.5's table header. Near confluences, comparing a tributary pixel against an adjacent trunk's `3×3` max depresses `p10`; on `Q ≥ 10,000`, coalesced droplets vs dispersed MFD inflate `p90` (`1.81`).
 2. **Default parameter mismatch in `extract.py`:** `SIGMA` defaults to `0.5` when run with no CLI args, whereas the logged reproduction requires passing `0.0` explicitly (`extract.py 12 48 100 0.0 8 3 1.0`).
 3. **Periodic border wrap in `extract.py` diagnostics:** `nbc` uses `np.roll`, wrapping opposite DEM edges together in the printed `endpoints`/`junction px` summary (does not affect the saved graph).
 4. **Edge-spawn droplets excluded from `occ` in `sim2.py`:** `at_edge` droplets exit before `pend = [last.copy()]`, omitting ~1.5k border cells from `occ`.
@@ -399,7 +399,7 @@ Decoupling $(\hat{g}\cdot\hat{u}_i)_+^p$ from Horn 3×3 confirms the cone accura
 
 ---
 
-## 15. Experiment 12 — Hydrology-Coupled Particle Eroder on Synthetic & `orogeny_raw.npz` (`benchmarks/coupled_eroder.py`, `benchmarks/test12_coupled_eroder.py`, `benchmarks/run_orogeny_coupled.py`)
+## 15. Experiment 12 — Hydrology-Coupled Particle Eroder on Synthetic & `orogeny_raw.npz` (`droplet_hydrology/coupled_eroder.py`, `benchmarks/test12_coupled_eroder.py`, `benchmarks/run_orogeny_coupled.py`)
 
 ### Pre-Registered Hypotheses & Architecture
 - **Couplings implemented (zero thermal relaxation, uniform rain):**
@@ -428,7 +428,7 @@ Decoupling $(\hat{g}\cdot\hat{u}_i)_+^p$ from Horn 3×3 confirms the cone accura
 
 ---
 
-## 16. Erosion-Pass Audit & Coupled Q-Scaling / Lake-Infill Iteration (`benchmarks/coupled_eroder.py`, `benchmarks/test12_coupled_eroder.py`)
+## 16. Erosion-Pass Audit & Coupled Q-Scaling / Lake-Infill Iteration (`droplet_hydrology/coupled_eroder.py`, `benchmarks/test12_coupled_eroder.py`)
 
 ### Audit of Existing `1024×1024` Eroded Output (`procgen/orogeny_eroded_k25.npz`) `[RUN]`
 - **1-px `Q_grid` misalignment & deposition/erosion asymmetry:** `16,203` land cells had `Q < 10` within `3×3` of `Q >= 1000`. Because particles steered on `bilin(np.gradient(z))` while `dep_amt` was unscaled (`dep_rate=0.15`) vs `er_amt` scaled by `Q^-0.5`, `177` land cells formed `> +2 m` plugs (`65.5%` within `5×5` of `Q >= 100`, up to `+5.12 m` at `(948, 741)`), `788` cells had `dz < -2 m` (down to `-14.33 m` at `(677, 484)` where `Q=1.0` sat near `Q=11,110`), and on `Q >= 1000` trunks (`11,753` cells) more cells aggraded (`36.2%`) than eroded (`34.2%`, `p50 = 0.0000`).
@@ -451,3 +451,9 @@ Decoupling $(\hat{g}\cdot\hat{u}_i)_+^p$ from Horn 3×3 confirms the cone accura
 - **`orogeny_raw.npz` `256×256` crop (`k=2.5`, `160k` particles; `max_particle_steps=160`):**
   - `coupled_240k`: `closure = 1.60e-15`, `roots = 598` (`-10.3%` vs raw `667`; previously `629`), `micro(V<=2) = 451` (previously `457`), `tot_V = 14,708.6` (`-10.8%` vs raw `16,497.4`; previously `15,783.6`), `max_ocean = 0.0000`, `plain_grad exit = 8.2%` (`stall = 11.8%` on flat horizontal lake beds), `S=4 DAG cyc = 0.0009%`, `stalls = 3`.
   - In the matched `varC_bedlake` scratch benchmark (`eff_max_steps = 600`): free non-lake plugs dropped `94 -> 0` (`> 1 m`) and `297 -> 4` (`> 0.5 m`), free `Q >= 500` trunk median `dz` deepened `-0.0176 -> -0.0308 m` (`90%` eroding vs `7%` aggrading, compared to `65% / 34%` baseline), `min_land = 0.0000`. *(Note: `procgen/orogeny_eroded_k25.npz` on disk has not yet been re-generated from the updated eroder.)*
+
+---
+
+## 17. Experiment 13+ — Hybrid McDonald-Grafted Eroder Promotion (`droplet_hydrology/hybrid_eroder.py`)
+
+See [HYBRID-RESULT.md](HYBRID-RESULT.md) for the full audit, bug fixes, and pre-registered benchmarks (`ab_mcdonald.py`, H3/H4/H5, and `256×256` `orogeny_raw.npz` shootout). `hybrid_eroder.py` (`droplet_hydrology.run_eroder` / `run_hybrid_eroder`) is now elevated as the **main eroder**, superseding the fixed-step `coupled_eroder.py` baseline (`1.88×` faster, `0` free plugs `> 1 m`, deeper trunk incision `-0.0167 m` vs `-0.0092 m`, `1.75e-13` mass closure).

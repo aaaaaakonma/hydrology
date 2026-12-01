@@ -1,0 +1,8 @@
+Metadata-Version: 2.4
+Name: droplet-hydrology
+Version: 0.1.0
+Summary: Continuous droplet hydrology, depression trees, and coupled erosion.
+Requires-Python: >=3.11
+Requires-Dist: numpy
+Requires-Dist: scipy
+Requires-Dist: matplotlib

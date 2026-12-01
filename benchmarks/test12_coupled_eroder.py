@@ -29,12 +29,13 @@ import sys
 import time
 import numpy as np
 
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\droplet_extraction_code__1_")
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\benchmarks")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from coupled_eroder import bilin, run_coupled_eroder  # noqa: E402
-from depression_tree import build_depression_tree  # noqa: E402
-from death_infill_solver import (  # noqa: E402
+from droplet_hydrology import run_eroder  # noqa: E402
+from droplet_hydrology.sim import bilin  # noqa: E402
+from droplet_hydrology.depression_tree import build_depression_tree  # noqa: E402
+from droplet_hydrology.death_infill_solver import (  # noqa: E402
     compute_hillslope_and_spill_links,
     solve_aridity_equilibrium,
     build_death_attenuated_dag,
@@ -187,9 +188,9 @@ def check_1_2_3_dammed_valley():
     cx = int(round((W - 1) * 0.5))
 
     # Spilling regime (k=0.5): upstream lake spills across saddle at row ~48
-    res_sp = run_coupled_eroder(
+    res_sp = run_eroder(
         z0, cell_spacing=1.0, sea_level=None, k=0.5, c_brune=1.0,
-        n_epochs=5, batches_per_epoch=8, batch_size=2500, max_particle_steps=160,
+        n_epochs=5, batches_per_epoch=8, batch_size=2500,
         K_cap=0.03, m_q=0.35, m_er=-0.5, erode_rate=0.25, dep_rate=0.15, max_erode_step=0.04, seed=42, verbose=True
     )
     z_sp = res_sp["z"]
@@ -208,18 +209,18 @@ def check_1_2_3_dammed_valley():
     up_dz_unc = float((z_unc[25:42, cx - 5 : cx + 6] - z0[25:42, cx - 5 : cx + 6]).mean())
 
     print(
-        f"  [Spilling k=0.5] closure={closure_sp:.2e} | spillway_lip: 0={lip_0:.3f} -> coupled={lip_sp:.3f} "
+        f"  [Spilling k=0.5] closure={closure_sp:.2e} | spillway_lip: 0={lip_0:.3f} -> hybrid={lip_sp:.3f} "
         f"(dlip={lip_sp-lip_0:+.3f}) vs uncoupled={lip_unc:.3f} (dlip={lip_unc-lip_0:+.3f})"
     )
     print(
-        f"    downstream canyon mean_dz: coupled={dn_dz_sp:+.3f} vs uncoupled={dn_dz_unc:+.3f} | "
-        f"upstream basin mean_dz: coupled={up_dz_sp:+.3f} vs uncoupled={up_dz_unc:+.3f}"
+        f"    downstream canyon mean_dz: hybrid={dn_dz_sp:+.3f} vs uncoupled={dn_dz_unc:+.3f} | "
+        f"upstream basin mean_dz: hybrid={up_dz_sp:+.3f} vs uncoupled={up_dz_unc:+.3f}"
     )
 
     # Check 3: Arid terminal regime (k=25.0 -> Q_in < k * A_spill -> closed terminal lake!)
-    res_ar = run_coupled_eroder(
+    res_ar = run_eroder(
         z0, cell_spacing=1.0, sea_level=None, k=25.0, c_brune=1.0,
-        n_epochs=5, batches_per_epoch=8, batch_size=2500, max_particle_steps=160,
+        n_epochs=5, batches_per_epoch=8, batch_size=2500,
         K_cap=0.03, m_q=0.35, m_er=-0.5, erode_rate=0.25, dep_rate=0.15, max_erode_step=0.04, seed=42, verbose=True
     )
     z_ar = res_ar["z"]
@@ -242,17 +243,17 @@ def check_1_2_3_dammed_valley():
 
 
 def check_4_orogeny_crop_shootout():
-    print("\n=== CHECK 4: orogeny_raw.npz 256x256 CROP — COUPLED (k=2.5) vs UNCOUPLED BASELINE ===")
+    print("\n=== CHECK 4: orogeny_raw.npz 256x256 CROP — HYBRID MAIN ERODER (k=2.5) vs UNCOUPLED BASELINE ===")
     d = np.load(r"E:\schizo-pull\Droplet hydrology\procgen\orogeny_raw.npz")
     z0 = d["elevation"][384:640, 256:512].copy()
     sl = float(d["sea_level"])
     dx = float(d["cell_spacing"])
     om0 = z0 <= sl
 
-    # Coupled eroder: 5 epochs x 8 batches x 4000 = 160,000 particles
-    res_c = run_coupled_eroder(
+    # Main hybrid eroder: 5 epochs x 8 batches x 4000 = 160,000 particles
+    res_c = run_eroder(
         z0, cell_spacing=dx, sea_level=sl, k=2.5, c_brune=1.0,
-        n_epochs=5, batches_per_epoch=8, batch_size=4000, max_particle_steps=160,
+        n_epochs=5, batches_per_epoch=8, batch_size=4000,
         K_cap=0.03, m_q=0.35, m_er=-0.5, erode_rate=0.25, dep_rate=0.15, max_erode_step=0.04, seed=42, verbose=True
     )
     zc = res_c["z"]
@@ -261,9 +262,9 @@ def check_4_orogeny_crop_shootout():
     # Uncoupled baseline: 160,000 particles, no relaxation
     t0 = time.time()
     zu = run_uncoupled_particle_baseline(z0, cell_spacing=dx, sea_level=sl, n_particles=160000, batch_size=4000, seed=42)
-    print(f"  [uncoupled baseline] 240k particles in {time.time()-t0:.1f}s")
+    print(f"  [uncoupled baseline] 160k particles in {time.time()-t0:.1f}s")
 
-    for label, z_eval in [("raw_orogeny", z0), ("uncoupled_240k", zu), ("coupled_240k", zc)]:
+    for label, z_eval in [("raw_orogeny", z0), ("uncoupled_160k", zu), ("hybrid_160k", zc)]:
         om = z_eval <= sl
         tree = build_depression_tree(z_eval, outlet_mask=om)
         nodes = tree["nodes"]

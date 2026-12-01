@@ -1,0 +1,734 @@
+{
+  ".gemini/settings.json": {
+    "mtime": 1796030891.8236344,
+    "seen": 1796031029.8357933,
+    "ast_hash": "6ef94b20bcd5fa41a597cdc9d890f3b0",
+    "semantic_hash": ""
+  },
+  "benchmarks/bias_test.py": {
+    "mtime": 1795706559.928611,
+    "seen": 1796031029.8367953,
+    "ast_hash": "5fb1eba419ae306cec6a39c4d757b09a",
+    "semantic_hash": ""
+  },
+  "benchmarks/run_orogeny_coupled.py": {
+    "mtime": 1796053611.6195939,
+    "seen": 1796053883.758503,
+    "ast_hash": "5a7ddac2e0b1473aea0f4bab6f783798",
+    "semantic_hash": ""
+  },
+  "benchmarks/test10_storm_micropits.py": {
+    "mtime": 1795872912.0270877,
+    "seen": 1796031029.8367953,
+    "ast_hash": "ea007f4b18c6fba25122cbed6ae7c09b",
+    "semantic_hash": ""
+  },
+  "benchmarks/test11_hungry_waters_infill.py": {
+    "mtime": 1795872835.2696342,
+    "seen": 1796031029.8367953,
+    "ast_hash": "1a6956bdbbe68c85d0bc628f1bb11889",
+    "semantic_hash": ""
+  },
+  "benchmarks/test12_coupled_eroder.py": {
+    "mtime": 1796053615.74332,
+    "seen": 1796053883.758503,
+    "ast_hash": "7e19b5738eaca6e30daf98234c0ecdfd",
+    "semantic_hash": ""
+  },
+  "benchmarks/test1_analytic_shootout.py": {
+    "mtime": 1795707445.14553,
+    "seen": 1796031029.8367953,
+    "ast_hash": "7820b8078c21f0585599bdcfb70a121c",
+    "semantic_hash": ""
+  },
+  "benchmarks/test2_dag_extractor.py": {
+    "mtime": 1795707446.4893,
+    "seen": 1796031029.8367953,
+    "ast_hash": "d9b4a5e0b41955424794f6fc3cd581b7",
+    "semantic_hash": ""
+  },
+  "benchmarks/test3_eroded_terrain.py": {
+    "mtime": 1795707676.265259,
+    "seen": 1796031029.8367953,
+    "ast_hash": "9325a025f34dfd9ce37bd8a28aec6cb6",
+    "semantic_hash": ""
+  },
+  "benchmarks/test4_bowl_cascade.py": {
+    "mtime": 1795709250.7485976,
+    "seen": 1796031029.8367953,
+    "ast_hash": "200c6148cb13c4481c8a421ae07c233e",
+    "semantic_hash": ""
+  },
+  "benchmarks/test5_horn_decoupled.py": {
+    "mtime": 1795710771.1129298,
+    "seen": 1796031029.8367953,
+    "ast_hash": "08e290c9e8ca9481af4f4994336dfbe9",
+    "semantic_hash": ""
+  },
+  "benchmarks/test6_r1_mfd_field.py": {
+    "mtime": 1795711062.1074243,
+    "seen": 1796031029.8367953,
+    "ast_hash": "9c5e44c57e08a7654d56e9b10274bc2b",
+    "semantic_hash": ""
+  },
+  "benchmarks/test7_hybrid_horn_mfd.py": {
+    "mtime": 1795711864.007275,
+    "seen": 1796031029.8367953,
+    "ast_hash": "30e8db456dc443f222ac4b4acb12b9a8",
+    "semantic_hash": ""
+  },
+  "benchmarks/test8_tree_and_micropits.py": {
+    "mtime": 1795870271.77606,
+    "seen": 1796031029.8367953,
+    "ast_hash": "29b2606e92f2d4f0d7981a070d427dbe",
+    "semantic_hash": ""
+  },
+  "benchmarks/test9_death_informed_hydrology.py": {
+    "mtime": 1795872128.6722827,
+    "seen": 1796031029.8367953,
+    "ast_hash": "b9217d746a6cf7bb07623ecf4f5963c0",
+    "semantic_hash": ""
+  },
+  "benchmarks/verify_audit.py": {
+    "mtime": 1795731291.6250103,
+    "seen": 1796031029.8367953,
+    "ast_hash": "8ce658d7bf25609049e98230e6177a97",
+    "semantic_hash": ""
+  },
+  "bowl_test_code/bowl.py": {
+    "mtime": 1795697132.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "8dfcc5cf37b0105c3c4237ebdf4d4244",
+    "semantic_hash": ""
+  },
+  "bowl_test_code/check1.py": {
+    "mtime": 1795697153.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "909e8c101734102285e80b0b1271ed09",
+    "semantic_hash": ""
+  },
+  "bowl_test_code/check2.py": {
+    "mtime": 1795697185.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "b450f8edb8964f0f367802d172f3203c",
+    "semantic_hash": ""
+  },
+  "bowl_test_code/check3.py": {
+    "mtime": 1795697233.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "0801e6961037682f9b8e07d89e93d208",
+    "semantic_hash": ""
+  },
+  "bowl_test_code/figs.py": {
+    "mtime": 1795697217.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "73db3c014859ed4e15121b0382419b1d",
+    "semantic_hash": ""
+  },
+  "bowl_test_code/storm.py": {
+    "mtime": 1795697173.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "3e6b0e0e1b0ed4b581a6b29b9ce6fc6b",
+    "semantic_hash": ""
+  },
+  "droplet_extraction_code__1_/diag4.py": {
+    "mtime": 1795571664.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "d4800c01861cc34a92ffbf613fff191e",
+    "semantic_hash": ""
+  },
+  "droplet_extraction_code__1_/extract.py": {
+    "mtime": 1795572135.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "7f5a6608924d02bb369c92c3a1ef4686",
+    "semantic_hash": ""
+  },
+  "droplet_extraction_code__1_/final.py": {
+    "mtime": 1795572163.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "fbe1ee308b55f687455761116529d753",
+    "semantic_hash": ""
+  },
+  "droplet_extraction_code__1_/qtable.py": {
+    "mtime": 1795572135.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "f6e7cb9cad58dfb6fc1a6f0e96e6a14c",
+    "semantic_hash": ""
+  },
+  "droplet_extraction_code__1_/ref.py": {
+    "mtime": 1795571664.0,
+    "seen": 1796031029.8367953,
+    "ast_hash": "55c248fd67f2232f06d5b255bc26f741",
+    "semantic_hash": ""
+  },
+  "GEMINI.md": {
+    "mtime": 1796030891.6562593,
+    "seen": 1796031029.8367953,
+    "ast_hash": "834829d065ac02dbb9e1e8693913976f",
+    "semantic_hash": ""
+  },
+  "Readme.md": {
+    "mtime": 1796053855.5960534,
+    "seen": 1796053883.7595127,
+    "ast_hash": "abb143dfad00662798e9407cbe9463c1",
+    "semantic_hash": ""
+  },
+  "docs/BLOCKERS.md": {
+    "mtime": 1796053697.6907818,
+    "seen": 1796053883.7595127,
+    "ast_hash": "33d32ee00e7b06b1168522b693221201",
+    "semantic_hash": ""
+  },
+  "docs/EXPERIMENTS.md": {
+    "mtime": 1796053915.021801,
+    "seen": 1796053936.4882104,
+    "ast_hash": "72604719a1ea38a87265fff0bb734601",
+    "semantic_hash": ""
+  },
+  "docs/FUTURE_WORK.md": {
+    "mtime": 1796053696.3102152,
+    "seen": 1796053883.7595127,
+    "ast_hash": "2855d36b51c2652482e2f187009c5ad8",
+    "semantic_hash": ""
+  },
+  "docs/LESSONS.md": {
+    "mtime": 1796053694.9265685,
+    "seen": 1796053883.7595127,
+    "ast_hash": "657d39741c4b7c18f64a1c7cf614bbd2",
+    "semantic_hash": ""
+  },
+  "benchmarks/bias_test.png": {
+    "mtime": 1795706559.8630848,
+    "seen": 1796031029.8367953,
+    "ast_hash": "27ee14fbec5c90e7f8478cf97dbcd3f2",
+    "semantic_hash": ""
+  },
+  "procgen/orogeny_eroded_preview.png": {
+    "mtime": 1795954559.4084458,
+    "seen": 1796031029.8367953,
+    "ast_hash": "29ea85f8ebd6ca8c7f52081a6df23d67",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/__init__.py": {
+    "mtime": 1796053572.763863,
+    "seen": 1796053883.758503,
+    "ast_hash": "b0a9ec0f0d7fc3f28546dd12a45d54e3",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/ab_mcdonald.py": {
+    "mtime": 1796053610.3453872,
+    "seen": 1796053883.758503,
+    "ast_hash": "53a3c16e4fbdc9ecaf31821c86abea0b",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/coupled_eroder.py": {
+    "mtime": 1796053609.1270268,
+    "seen": 1796053883.7595127,
+    "ast_hash": "2deb52f44cf0628a015d057ad3341d0a",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/death_infill_solver.py": {
+    "mtime": 1796059733.815314,
+    "seen": 1796059962.2344258,
+    "ast_hash": "d10110f3b4835cc02a55796e521a3059",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/dem_loader.py": {
+    "mtime": 1795709500.007129,
+    "seen": 1796034213.3260868,
+    "ast_hash": "edb6c2e6c86b30de5f2cd8e0ad88ccef",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/depression_tree.py": {
+    "mtime": 1795950493.9427114,
+    "seen": 1796034213.3260868,
+    "ast_hash": "360d5fcb6650d24225dc38c0aad38efa",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/sediment_infill.py": {
+    "mtime": 1795872756.4372766,
+    "seen": 1796034213.3260868,
+    "ast_hash": "00078d97aab1a3875ccb001b0a89ae96",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/sim.py": {
+    "mtime": 1795571343.0,
+    "seen": 1796034213.3260868,
+    "ast_hash": "3fc185f7206770a7cefcff8ec3692d6c",
+    "semantic_hash": ""
+  },
+  "geotransport/example/accumulate_dem.py": {
+    "mtime": 1796031491.1322987,
+    "seen": 1796034213.3260868,
+    "ast_hash": "3ed23246f3320bed12d5a01ae721440c",
+    "semantic_hash": ""
+  },
+  "geotransport/example/analytic_error_plot.py": {
+    "mtime": 1796031491.1449776,
+    "seen": 1796034213.3260868,
+    "ast_hash": "cfe2b300ab3e526782504933bc2b7869",
+    "semantic_hash": ""
+  },
+  "geotransport/pyproject.toml": {
+    "mtime": 1796031491.1963453,
+    "seen": 1796034213.3260868,
+    "ast_hash": "e855c43cf46c3d96987e409b5e0f2cca",
+    "semantic_hash": ""
+  },
+  "geotransport/python/geotransport/__init__.py": {
+    "mtime": 1796031491.197347,
+    "seen": 1796034213.3260868,
+    "ast_hash": "31ac1709438b9abcf08fdb0f11edfe00",
+    "semantic_hash": ""
+  },
+  "geotransport/python/source/component.cpp": {
+    "mtime": 1796031491.1983442,
+    "seen": 1796034213.3260868,
+    "ast_hash": "26c1c2275f3b87c398a10129eba8a583",
+    "semantic_hash": ""
+  },
+  "geotransport/python/source/glm.hpp": {
+    "mtime": 1796031491.1993487,
+    "seen": 1796034213.3260868,
+    "ast_hash": "13d4b692051c196bfed2d04b5e332f42",
+    "semantic_hash": ""
+  },
+  "geotransport/python/source/module.cpp": {
+    "mtime": 1796031491.1993487,
+    "seen": 1796034213.3260868,
+    "ast_hash": "e7011bb1827c48ee99574da007887f15",
+    "semantic_hash": ""
+  },
+  "geotransport/source/geotransport/geotransport.hpp": {
+    "mtime": 1796031491.2013407,
+    "seen": 1796034213.3260868,
+    "ast_hash": "21eb4384ddbda2eff2267d35cf0812b5",
+    "semantic_hash": ""
+  },
+  "geotransport/source/geotransport/gradient.cu": {
+    "mtime": 1796031491.2018495,
+    "seen": 1796034213.3260868,
+    "ast_hash": "57ccf5f691d0593cfb4d8f51c1efa441",
+    "semantic_hash": ""
+  },
+  "geotransport/source/geotransport/gradient.hpp": {
+    "mtime": 1796031491.2018495,
+    "seen": 1796034213.3260868,
+    "ast_hash": "0b5ee32f9b8582f7bd28a348bdc25308",
+    "semantic_hash": ""
+  },
+  "geotransport/source/geotransport/path.cu": {
+    "mtime": 1796031491.2018495,
+    "seen": 1796034213.3260868,
+    "ast_hash": "8a4a9ea795822bdf04682634785f250c",
+    "semantic_hash": ""
+  },
+  "geotransport/source/geotransport/path.hpp": {
+    "mtime": 1796031491.2028604,
+    "seen": 1796034213.3260868,
+    "ast_hash": "2e3974df78610c2d68b816b67e26425d",
+    "semantic_hash": ""
+  },
+  "geotransport/source/geotransport/sample.hpp": {
+    "mtime": 1796031491.203863,
+    "seen": 1796034213.3260868,
+    "ast_hash": "4e8da0e566377d40fe4f918589519ab1",
+    "semantic_hash": ""
+  },
+  "pyproject.toml": {
+    "mtime": 1796034138.1590428,
+    "seen": 1796034213.3260868,
+    "ast_hash": "b8f37eee45c5d99a87a985177e2a2d37",
+    "semantic_hash": ""
+  },
+  "soillib/example/dem_condition.py": {
+    "mtime": 1796031589.474653,
+    "seen": 1796034213.3260868,
+    "ast_hash": "f286fc5c72abd69a69b36b5195e3db7f",
+    "semantic_hash": ""
+  },
+  "soillib/example/dem_multiflow.py": {
+    "mtime": 1796031589.4761643,
+    "seen": 1796034213.3260868,
+    "ast_hash": "47a08cc08fe1bd322733cd02d9dabd5e",
+    "semantic_hash": ""
+  },
+  "soillib/example/dem_process.py": {
+    "mtime": 1796031589.476787,
+    "seen": 1796034213.3260868,
+    "ast_hash": "a5f1bb98f0e14e6608f49c9402cafa6e",
+    "semantic_hash": ""
+  },
+  "soillib/example/erosion_gpu.py": {
+    "mtime": 1796031589.4778023,
+    "seen": 1796034213.3260868,
+    "ast_hash": "47d68051e3d2941638d5570362b36a37",
+    "semantic_hash": ""
+  },
+  "soillib/example/erosion_gpu_multiscale.py": {
+    "mtime": 1796031589.4778023,
+    "seen": 1796034213.3260868,
+    "ast_hash": "fd3214ddc0eabee16c065ffb5def1445",
+    "semantic_hash": ""
+  },
+  "soillib/example/tiff_merge.py": {
+    "mtime": 1796031589.4787989,
+    "seen": 1796034213.3260868,
+    "ast_hash": "f95261a9ef014fb064c4e5baf15da077",
+    "semantic_hash": ""
+  },
+  "soillib/example/tiff_mesh.py": {
+    "mtime": 1796031589.4797971,
+    "seen": 1796034213.3260868,
+    "ast_hash": "3aec2956597841350858e15c0021c5fa",
+    "semantic_hash": ""
+  },
+  "soillib/example/tiff_normal.py": {
+    "mtime": 1796031589.4797971,
+    "seen": 1796034213.3260868,
+    "ast_hash": "609bf35331ace0f01b4b05e6a2baa8da",
+    "semantic_hash": ""
+  },
+  "soillib/example/tiff_relief.py": {
+    "mtime": 1796031589.4807992,
+    "seen": 1796034213.3260868,
+    "ast_hash": "6ce78a00bbf2e108c70cc97350582f78",
+    "semantic_hash": ""
+  },
+  "soillib/example/tiff_view.py": {
+    "mtime": 1796031589.4807992,
+    "seen": 1796034213.3260868,
+    "ast_hash": "edd8492c5dd2e5fe5ffe919b3380bcd9",
+    "semantic_hash": ""
+  },
+  "soillib/pyproject.toml": {
+    "mtime": 1796031589.5080402,
+    "seen": 1796034213.3260868,
+    "ast_hash": "861eb90f51f492643ede90dea84d08dc",
+    "semantic_hash": ""
+  },
+  "soillib/python/soillib/__init__.py": {
+    "mtime": 1796031589.5096543,
+    "seen": 1796034213.3260868,
+    "ast_hash": "258d7b930c35e176500ca3dbe84152ee",
+    "semantic_hash": ""
+  },
+  "soillib/python/soillib/util.py": {
+    "mtime": 1796031589.5096543,
+    "seen": 1796034213.3260868,
+    "ast_hash": "7b30d3804173e2d5e13753f35801f72c",
+    "semantic_hash": ""
+  },
+  "soillib/python/source/_module.cpp": {
+    "mtime": 1796031589.5106544,
+    "seen": 1796034213.3260868,
+    "ast_hash": "6029396415e1c83cd2fa2732f72d9f17",
+    "semantic_hash": ""
+  },
+  "soillib/python/source/glm.hpp": {
+    "mtime": 1796031589.5106544,
+    "seen": 1796034213.3260868,
+    "ast_hash": "91fc30efd17fde1ab60c22b12af8a5fa",
+    "semantic_hash": ""
+  },
+  "soillib/python/source/io.cpp": {
+    "mtime": 1796031589.5116544,
+    "seen": 1796034213.3260868,
+    "ast_hash": "a517a72021eaa14ea39ec10703643095",
+    "semantic_hash": ""
+  },
+  "soillib/python/source/model.cpp": {
+    "mtime": 1796031589.5116544,
+    "seen": 1796034213.3260868,
+    "ast_hash": "ca31d346266793016aed34ba5860eec9",
+    "semantic_hash": ""
+  },
+  "soillib/python/source/util.cpp": {
+    "mtime": 1796031589.512657,
+    "seen": 1796034213.3260868,
+    "ast_hash": "bb4b1aabab1d4a487045441841f31b55",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/FastNoiseLite.h": {
+    "mtime": 1796031589.515165,
+    "seen": 1796034213.3260868,
+    "ast_hash": "407a03b93bd7e49a6127c127508bf447",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton.h": {
+    "mtime": 1796031589.5161765,
+    "seen": 1796034213.3260868,
+    "ast_hash": "74cd7df00054b474e20d2908961b1dd4",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton2D.h": {
+    "mtime": 1796031589.5161765,
+    "seen": 1796034213.3260868,
+    "ast_hash": "62d589f469aee8d8eda48ca1aee24758",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton2D_LUTs.h": {
+    "mtime": 1796031589.5171752,
+    "seen": 1796034213.3260868,
+    "ast_hash": "80d2b5c92dd6f811f1b95b1757974316",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton3D.h": {
+    "mtime": 1796031589.5171752,
+    "seen": 1796034213.3260868,
+    "ast_hash": "cfa5c96448b49b6bb47ed8961cf3004c",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton3D_LUTs.h": {
+    "mtime": 1796031589.5171752,
+    "seen": 1796034213.3260868,
+    "ast_hash": "dbf66a305d8f3348b4b25120d424e303",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton_AVX512BITALG.h": {
+    "mtime": 1796031589.5186849,
+    "seen": 1796034213.3260868,
+    "ast_hash": "2f2060e8eba53692c0e60b8a4a818ffa",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton_BMI.h": {
+    "mtime": 1796031589.5193126,
+    "seen": 1796034213.3260868,
+    "ast_hash": "6a215c1272968546c795c3e468060ce5",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/external/libmorton/morton_common.h": {
+    "mtime": 1796031589.5193126,
+    "seen": 1796034213.3260868,
+    "ast_hash": "8e33be07452214bae5bea14e4c5bf3d2",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/io/geotiff.hpp": {
+    "mtime": 1796031589.520324,
+    "seen": 1796034213.3260868,
+    "ast_hash": "cf7451626a68a8127d4ed254aa2b702c",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/io/mesh.hpp": {
+    "mtime": 1796031589.521322,
+    "seen": 1796034213.3260868,
+    "ast_hash": "84cd2a10ef4609f551604f538edea3d2",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/io/tiff.hpp": {
+    "mtime": 1796031589.5223253,
+    "seen": 1796034213.3260868,
+    "ast_hash": "33035f71eb1aad74ced87e91f93331f8",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/filter/filter.cu": {
+    "mtime": 1796031589.5223253,
+    "seen": 1796034213.3260868,
+    "ast_hash": "557515f5e8f16a560914aece66879b9c",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/filter/filter.hpp": {
+    "mtime": 1796031589.5233226,
+    "seen": 1796034213.3260868,
+    "ast_hash": "6e9b7b81692b51738e350a8abb62c317",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/grad/grad.cu": {
+    "mtime": 1796031589.524336,
+    "seen": 1796034213.3260868,
+    "ast_hash": "06baa88c90626dd3f3bd9e442abe7b96",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/grad/grad.hpp": {
+    "mtime": 1796031589.524336,
+    "seen": 1796034213.3260868,
+    "ast_hash": "8fd7c07d4e375046e6558bd7edbf1d15",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/graph/graph.cu": {
+    "mtime": 1796031589.5253322,
+    "seen": 1796034213.3260868,
+    "ast_hash": "f92db1a25ddaf59f30be8f2e0072e8d7",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/graph/graph.hpp": {
+    "mtime": 1796031589.5253322,
+    "seen": 1796034213.3260868,
+    "ast_hash": "1b5b9e677f71b7e6e0bbc7aef01109b0",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/path/erosion.cu": {
+    "mtime": 1796031589.5263352,
+    "seen": 1796034213.3260868,
+    "ast_hash": "28ebb951341556750671fcebfa2e40b4",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/path/erosion.hpp": {
+    "mtime": 1796031589.5273325,
+    "seen": 1796034213.3260868,
+    "ast_hash": "bdb29465ddc7dbc4aaca0b30d6c362b7",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/path/erosion_map.cu": {
+    "mtime": 1796031589.5273325,
+    "seen": 1796034213.3260868,
+    "ast_hash": "f0b23eb5204d51578b1b2c59692840a9",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/path/path.cu": {
+    "mtime": 1796031589.528326,
+    "seen": 1796034213.3260868,
+    "ast_hash": "c805b6f6b65890403a16e4028018eddc",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/path/path.hpp": {
+    "mtime": 1796031589.5293262,
+    "seen": 1796034213.3260868,
+    "ast_hash": "b09c0a19be9cda1339dea80bc8dc48e8",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/model/path/sample.hpp": {
+    "mtime": 1796031589.5298357,
+    "seen": 1796034213.3260868,
+    "ast_hash": "ad3c98797b07650afb06955eb0c61f2b",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/op/noise.hpp": {
+    "mtime": 1796031589.5308495,
+    "seen": 1796034213.3260868,
+    "ast_hash": "342c7ad46fd5d85c049d114c620d3c44",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/op/normal.hpp": {
+    "mtime": 1796031589.5318487,
+    "seen": 1796034213.3260868,
+    "ast_hash": "7f7cfbde5189f115152a84f3434a51f5",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/soillib.hpp": {
+    "mtime": 1796031589.5318487,
+    "seen": 1796034213.3260868,
+    "ast_hash": "5b3e47ed33bdaf0859bfad261b8686e2",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/util/timer.hpp": {
+    "mtime": 1796031589.5332165,
+    "seen": 1796034213.3260868,
+    "ast_hash": "78c8ba686bc3ad51d654d1a45f079826",
+    "semantic_hash": ""
+  },
+  "soillib/source/soillib/util/yield.hpp": {
+    "mtime": 1796031589.5342164,
+    "seen": 1796034213.3260868,
+    "ast_hash": "d0d663ac2c55079364512615a29e6f89",
+    "semantic_hash": ""
+  },
+  "docs/MCDONALD2026_INSIGHTS.md": {
+    "mtime": 1796053691.9557593,
+    "seen": 1796053883.7595127,
+    "ast_hash": "7669106d749bec5b67100988ef2e972d",
+    "semantic_hash": ""
+  },
+  "docs/PREREGISTRATION_MCDONALD2026.md": {
+    "mtime": 1796053700.5410218,
+    "seen": 1796053883.7595127,
+    "ast_hash": "f04b6ba8caa960c3a50ceba61c4cb2d4",
+    "semantic_hash": ""
+  },
+  "geotransport/CMakeLists.txt": {
+    "mtime": 1796031491.1302946,
+    "seen": 1796034213.3260868,
+    "ast_hash": "bc9583e26e0e44d30fa1903d26d58f9e",
+    "semantic_hash": ""
+  },
+  "geotransport/README.md": {
+    "mtime": 1796031491.1312928,
+    "seen": 1796034213.3260868,
+    "ast_hash": "87b0cb42f43564719e0ea9f93daa5d50",
+    "semantic_hash": ""
+  },
+  "geotransport/python/CMakeLists.txt": {
+    "mtime": 1796031491.1963453,
+    "seen": 1796034213.3260868,
+    "ast_hash": "9a05a74969aff95b93018894a6670b64",
+    "semantic_hash": ""
+  },
+  "geotransport/source/CMakeLists.txt": {
+    "mtime": 1796031491.200345,
+    "seen": 1796034213.3260868,
+    "ast_hash": "051ca66600c9e4ebc41cd92d7ef49494",
+    "semantic_hash": ""
+  },
+  "soillib/CMakeLists.txt": {
+    "mtime": 1796031589.472654,
+    "seen": 1796034213.3260868,
+    "ast_hash": "0f414ed362e3c779204fceb28ba2a983",
+    "semantic_hash": ""
+  },
+  "soillib/README.md": {
+    "mtime": 1796031589.474653,
+    "seen": 1796034213.3260868,
+    "ast_hash": "5dcf888abaf635856226566565b4e891",
+    "semantic_hash": ""
+  },
+  "soillib/python/CMakeLists.txt": {
+    "mtime": 1796031589.5086434,
+    "seen": 1796034213.3260868,
+    "ast_hash": "e902a05eb995f90ad57c96e2f9af92fd",
+    "semantic_hash": ""
+  },
+  "soillib/source/CMakeLists.txt": {
+    "mtime": 1796031589.5136566,
+    "seen": 1796034213.3260868,
+    "ast_hash": "82cb7ede8e7f6dbfb75355d40a655803",
+    "semantic_hash": ""
+  },
+  "docs/2026_siggraph_geomorphological_transport.pdf": {
+    "mtime": 1796031354.8127706,
+    "seen": 1796034213.3260868,
+    "ast_hash": "3062858f476f5e0982679ed3854c4107",
+    "semantic_hash": ""
+  },
+  "geotransport/image/showcase_cropped.png": {
+    "mtime": 1796031491.1943305,
+    "seen": 1796034213.3260868,
+    "ast_hash": "12a902e397cda3b10e450d5a769453b9",
+    "semantic_hash": ""
+  },
+  "soillib/image/large_braid.jpeg": {
+    "mtime": 1796031589.4934704,
+    "seen": 1796034213.3260868,
+    "ast_hash": "8608979214ef933b950c2a0183c7d5e2",
+    "semantic_hash": ""
+  },
+  "soillib/image/render.png": {
+    "mtime": 1796031589.5065312,
+    "seen": 1796034213.3260868,
+    "ast_hash": "859868278edeee5d8393143388dfa371",
+    "semantic_hash": ""
+  },
+  "archive/sim2.py": {
+    "mtime": 1796038535.5364528,
+    "seen": 1796038576.9972763,
+    "ast_hash": "d05b6d211fb860b06a9e30461e78daa2",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology/hybrid_eroder.py": {
+    "mtime": 1796053913.6755748,
+    "seen": 1796053936.4882104,
+    "ast_hash": "52647c7787dc743efaff6ebebd33c820",
+    "semantic_hash": ""
+  },
+  "docs/HYBRID-RESULT.md": {
+    "mtime": 1796053689.3547275,
+    "seen": 1796053883.7595127,
+    "ast_hash": "d69c823c42b2815a7de004e031780a03",
+    "semantic_hash": ""
+  },
+  "benchmarks/test13_merge_bias.py": {
+    "mtime": 1796059735.9450555,
+    "seen": 1796059962.233334,
+    "ast_hash": "aa2221ab87cb303e80a44acb6abf98aa",
+    "semantic_hash": ""
+  }
+}

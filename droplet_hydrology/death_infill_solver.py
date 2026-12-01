@@ -18,8 +18,8 @@ import heapq
 import numpy as np
 from scipy.optimize import brentq
 
-import sim
-from depression_tree import build_depression_tree, _classify_flats, NB8
+from . import sim
+from .depression_tree import build_depression_tree, _classify_flats, NB8
 
 # Causal death fate codes
 FATE_OUTLET = 0
@@ -640,10 +640,60 @@ def build_death_informed_surface(z, tree, eq, eps=1e-5, outlet_mask=None):
     return z_eff, sink_basin, spill_mask_id, spill_node_alpha
 
 
-def build_death_attenuated_dag(z, tree, eq, S=4, dot_thresh=0.7, step=0.25, maxsteps=20000, seed=0, outlet_mask=None):
-    """Extract S=4 vector DAG on the death-informed surface with exact lake evaporation attenuation."""
+def _pt_seg_dist_sq(px, py, ax, ay, bx, by):
+    """Vectorized squared distance from point (px, py) to segment (ax, ay)-(bx, by)."""
+    abx = bx - ax
+    aby = by - ay
+    apx = px - ax
+    apy = py - ay
+    ab2 = abx * abx + aby * aby
+    t = np.where(ab2 > 1e-18, (apx * abx + apy * aby) / np.maximum(ab2, 1e-18), 0.0)
+    t = np.clip(t, 0.0, 1.0)
+    dx = px - (ax + t * abx)
+    dy = py - (ay + t * aby)
+    return dx * dx + dy * dy
+
+
+def _seg_seg_dist_sq(ax, ay, bx, by, cx, cy, dx, dy):
+    """Exact vectorized squared distance between 2D segments AB and CD."""
+    abx, aby = bx - ax, by - ay
+    cdx, cdy = dx - cx, dy - cy
+    acx, acy = cx - ax, cy - ay
+    adx, ady = dx - ax, dy - ay
+    cax, cay = -acx, -acy
+    cbx, cby = bx - cx, by - cy
+
+    o1 = abx * acy - aby * acx
+    o2 = abx * ady - aby * adx
+    o3 = cdx * cay - cdy * cax
+    o4 = cdx * cby - cdy * cbx
+    inter = ((o1 * o2) < 0.0) & ((o3 * o4) < 0.0)
+
+    d1 = _pt_seg_dist_sq(ax, ay, cx, cy, dx, dy)
+    d2 = _pt_seg_dist_sq(bx, by, cx, cy, dx, dy)
+    d3 = _pt_seg_dist_sq(cx, cy, ax, ay, bx, by)
+    d4 = _pt_seg_dist_sq(dx, dy, ax, ay, bx, by)
+    dmin = np.minimum(np.minimum(d1, d2), np.minimum(d3, d4))
+    return np.where(inter, 0.0, dmin)
+
+
+def build_death_attenuated_dag(
+    z,
+    tree,
+    eq,
+    S=4,
+    dot_thresh=0.7,
+    step=0.15,
+    r_merge=None,
+    maxsteps=20000,
+    seed=0,
+    outlet_mask=None,
+):
+    """Extract S=4 vector DAG on the death-informed surface with isotropic merging and exact lake attenuation."""
     H, W = z.shape
     SH, SW = H * S, W * S
+    if r_merge is None:
+        r_merge = 0.22 * (4.0 / float(S))
     z_eff, sink_basin, spill_mask_id, spill_node_alpha = build_death_informed_surface(z, tree, eq, outlet_mask=outlet_mask)
 
     # z_eff is strictly downhill outside sink_basin -> standard mfd_field(z_eff) + D8(z_eff) has 0 flat stalls
@@ -663,11 +713,21 @@ def build_death_attenuated_dag(z, tree, eq, S=4, dot_thresh=0.7, step=0.25, maxs
         py = np.clip((rr + rng.uniform(-0.5, 0.5, (H, W))).ravel(), 0.0, H - 1.0)
     N = px.size
 
+    # Shuffle spawn order so scanline index order never biases simultaneous tie-breaking
+    orig_order = np.arange(N, dtype=np.int64)
+    perm0 = rng.permutation(N)
+    px = px[perm0]
+    py = py[perm0]
+    orig_order = orig_order[perm0]
+
+    def sub_rc(x, y):
+        sr = np.clip(((y + 0.5) * S).astype(np.int64), 0, SH - 1)
+        sc = np.clip(((x + 0.5) * S).astype(np.int64), 0, SW - 1)
+        return sr, sc
+
     def cell(x, y):
-        return (
-            np.clip(((y + 0.5) * S).astype(np.int64), 0, SH - 1) * SW
-            + np.clip(((x + 0.5) * S).astype(np.int64), 0, SW - 1)
-        )
+        sr, sc = sub_rc(x, y)
+        return sr * SW + sc
 
     def at_edge(x, y):
         r = np.clip(np.rint(y).astype(int), 0, H - 1)
@@ -683,34 +743,50 @@ def build_death_attenuated_dag(z, tree, eq, S=4, dot_thresh=0.7, step=0.25, maxs
         return sink_basin[r, c]
 
     # Allocate node buffers
-    cap = N * 2
+    cap = N * 3
     node_x = np.empty(cap, np.float32)
     node_y = np.empty(cap, np.float32)
+    node_px = np.empty(cap, np.float32)
+    node_py = np.empty(cap, np.float32)
     node_hx = np.empty(cap, np.float32)
     node_hy = np.empty(cap, np.float32)
     node_next = np.full(cap, -1, np.int32)
+    node_stream = np.full(cap, -1, np.int32)
     node_w = np.zeros(cap, np.float64)
     node_edge = np.zeros(cap, bool)
     node_sink = np.full(cap, -1, np.int32)
     n_nodes = 0
 
     def ensure_cap(need):
-        nonlocal cap, node_x, node_y, node_hx, node_hy, node_next, node_w, node_edge, node_sink
+        nonlocal cap, node_x, node_y, node_px, node_py, node_hx, node_hy
+        nonlocal node_next, node_stream, node_w, node_edge, node_sink
         if n_nodes + need <= cap:
             return
-        new_cap = max(cap * 2, n_nodes + need + 1024)
+        new_cap = max(cap * 2, n_nodes + need + 4096)
         node_x = np.resize(node_x, new_cap)
         node_y = np.resize(node_y, new_cap)
+        node_px = np.resize(node_px, new_cap)
+        node_py = np.resize(node_py, new_cap)
         node_hx = np.resize(node_hx, new_cap)
         node_hy = np.resize(node_hy, new_cap)
         nn = np.full(new_cap, -1, np.int32); nn[:cap] = node_next; node_next = nn
+        ns = np.full(new_cap, -1, np.int32); ns[:cap] = node_stream; node_stream = ns
         nw = np.zeros(new_cap, np.float64); nw[:cap] = node_w; node_w = nw
         ne = np.zeros(new_cap, bool); ne[:cap] = node_edge; node_edge = ne
-        ns = np.full(new_cap, -1, np.int32); ns[:cap] = node_sink; node_sink = ns
+        nsnk = np.full(new_cap, -1, np.int32); nsnk[:cap] = node_sink; node_sink = nsnk
         cap = new_cap
 
-    subgrid_node = np.full(SH * SW, -1, np.int32)
-    droplet_root = np.full(N, -1, np.int32)
+    # 2 slots per sub-cell bucket for 3x3 isotropic segment lookup; Union-Find prevents cycles
+    subgrid_slots = np.full((SH * SW, 2), -1, np.int32)
+    droplet_root_perm = np.full(N, -1, np.int32)
+    uf_parent = np.arange(N, dtype=np.int32)
+
+    def uf_find(x):
+        while uf_parent[x] != x:
+            uf_parent[x] = uf_parent[uf_parent[x]]
+            x = uf_parent[x]
+        return x
+
     a0, b0 = sim.bilin(vx, px, py), sim.bilin(vy, px, py)
     m0 = np.hypot(a0, b0); m0[m0 < 1e-9] = 1.0
     c0 = cell(px, py)
@@ -722,32 +798,51 @@ def build_death_attenuated_dag(z, tree, eq, S=4, dot_thresh=0.7, step=0.25, maxs
     ensure_cap(uniq_i.size)
     r_ids = np.arange(n_nodes, n_nodes + uniq_i.size, dtype=np.int32)
     node_x[r_ids], node_y[r_ids] = px[uniq_i], py[uniq_i]
+    node_px[r_ids], node_py[r_ids] = px[uniq_i], py[uniq_i]
     node_hx[r_ids], node_hy[r_ids] = a0[uniq_i] / m0[uniq_i], b0[uniq_i] / m0[uniq_i]
     node_edge[r_ids] = e0[uniq_i] & (s0[uniq_i] < 0)
     node_sink[r_ids] = s0[uniq_i]
+    node_stream[r_ids] = np.arange(uniq_i.size, dtype=np.int32)
     n_nodes += uniq_i.size
-    subgrid_node[c0[uniq_i]] = r_ids
-    droplet_root[:] = r_ids[inv_i]
+    subgrid_slots[c0[uniq_i], 0] = r_ids
+    droplet_root_perm[:] = r_ids[inv_i]
+
+    droplet_root = np.empty(N, dtype=np.int32)
+    droplet_root[orig_order] = droplet_root_perm
     np.add.at(node_w, droplet_root, eq["rain"])
 
     active_ids = np.where(~term0[uniq_i])[0]
     cur_node = r_ids[active_ids]
+    cur_stream = active_ids.astype(np.int32)
     apx, apy = px[uniq_i[active_ids]].copy(), py[uniq_i[active_ids]].copy()
     alast = c0[uniq_i[active_ids]].copy()
     hist = np.full((cur_node.size, 8), -1, np.int64)
     hist[:, 0] = alast
     hist_ptr = np.ones(cur_node.size, np.int32)
+    stay_count = np.zeros(cur_node.size, np.int32)
+    max_stay = max(4, int(np.ceil(2.0 / max(S * step, 1e-6))) + 1)
+
+    nbr_offsets = np.array([(dr, dc) for dr in (-1, 0, 1) for dc in (-1, 0, 1)], dtype=np.int64)
+    r_merge_sq = r_merge * r_merge
 
     for _ in range(maxsteps):
         if cur_node.size == 0:
             break
+        old_x = apx.copy()
+        old_y = apy.copy()
+
         a, b = sim.bilin(vx, apx, apy), sim.bilin(vy, apx, apy)
         m = np.hypot(a, b)
         stall0 = m < 1e-9
         hx_try = np.where(stall0, 0.0, a / np.where(stall0, 1.0, m))
         hy_try = np.where(stall0, 0.0, b / np.where(stall0, 1.0, m))
         c_try = cell(apx + step * hx_try, apy + step * hy_try)
-        need_fb = stall0 | np.any(hist == c_try[:, None], axis=1)
+        # Fire D8 fallback on stagnation, sub-cell revisit loop, or trapped in-cell oscillation
+        need_fb = (
+            stall0
+            | (stay_count >= max_stay)
+            | ((c_try != alast) & np.any(hist == c_try[:, None], axis=1))
+        )
         if need_fb.any():
             rf = np.clip(np.rint(apy[need_fb]).astype(int), 0, H - 1)
             cf = np.clip(np.rint(apx[need_fb]).astype(int), 0, W - 1)
@@ -766,36 +861,142 @@ def build_death_attenuated_dag(z, tree, eq, S=4, dot_thresh=0.7, step=0.25, maxs
         c = cell(apx, apy)
         moved = (c != alast) & (~stall)
 
-        ex_node = np.where(moved, subgrid_node[c], -1)
-        has_ex = ex_node >= 0
-        aligned = np.zeros(cur_node.size, dtype=bool)
-        if has_ex.any():
-            en = ex_node[has_ex]
-            aligned[has_ex] = (hx[has_ex] * node_hx[en] + hy[has_ex] * node_hy[en]) > dot_thresh
-        merge_mask = moved & aligned
-        if merge_mask.any():
-            node_next[cur_node[merge_mask]] = ex_node[merge_mask]
+        # Isotropic 3x3-bucketed segment-to-segment merging (eliminates square capture anisotropy)
+        mv_idx = np.where(moved)[0]
+        merge_mask = np.zeros(cur_node.size, dtype=bool)
+        if mv_idx.size > 0:
+            sr_m, sc_m = sub_rc(apx[mv_idx], apy[mv_idx])
+            nr = np.clip(sr_m[:, None] + nbr_offsets[None, :, 0], 0, SH - 1)
+            nc9 = np.clip(sc_m[:, None] + nbr_offsets[None, :, 1], 0, SW - 1)
+            cands = subgrid_slots[nr * SW + nc9].reshape(mv_idx.size, -1)
+
+            valid_c = cands >= 0
+            safe_c = np.where(valid_c, cands, 0)
+            not_self = node_stream[safe_c] != cur_stream[mv_idx, None]
+            dot = hx[mv_idx, None] * node_hx[safe_c] + hy[mv_idx, None] * node_hy[safe_c]
+            cand_ok = valid_c & not_self & (dot > dot_thresh)
+
+            # Evaluate exact segment-segment distance only on sparse aligned candidates
+            ri_ok, ci_ok = np.nonzero(cand_ok)
+            if ri_ok.size > 0:
+                mi_ok = mv_idx[ri_ok]
+                tg_ok = cands[ri_ok, ci_ok]
+                d2_ok = _seg_seg_dist_sq(
+                    old_x[mi_ok],
+                    old_y[mi_ok],
+                    apx[mi_ok],
+                    apy[mi_ok],
+                    node_px[tg_ok],
+                    node_py[tg_ok],
+                    node_x[tg_ok],
+                    node_y[tg_ok],
+                )
+                within = d2_ok <= r_merge_sq
+                if within.any():
+                    ri_w = ri_ok[within]
+                    tg_w = tg_ok[within]
+                    d2_w = d2_ok[within]
+                    order_w = np.lexsort((d2_w, ri_w))
+                    prev_row = -1
+                    for idx_w in order_w:
+                        rj = int(ri_w[idx_w])
+                        if rj == prev_row:
+                            continue
+                        i_act = int(mv_idx[rj])
+                        s_cur = uf_find(int(cur_stream[i_act]))
+                        tgt = int(tg_w[idx_w])
+                        s_tgt = uf_find(int(node_stream[tgt]))
+                        if s_tgt != s_cur:
+                            uf_parent[s_cur] = s_tgt
+                            merge_mask[i_act] = True
+                            node_next[cur_node[i_act]] = tgt
+                            prev_row = rj
 
         need_new = moved & (~merge_mask)
         stay = (~moved) & (~term_hit) & (~stall)
         if need_new.any():
             nn_idx = np.where(need_new)[0]
+            nn_idx = nn_idx[rng.permutation(nn_idx.size)]
             nc = c[nn_idx]
             _, u_pos, u_inv = np.unique(nc, return_index=True, return_inverse=True)
             ensure_cap(u_pos.size)
             new_ids = np.arange(n_nodes, n_nodes + u_pos.size, dtype=np.int32)
             src = nn_idx[u_pos]
             node_x[new_ids], node_y[new_ids] = apx[src], apy[src]
+            node_px[new_ids], node_py[new_ids] = old_x[src], old_y[src]
             node_hx[new_ids], node_hy[new_ids] = hx[src], hy[src]
             node_edge[new_ids] = out[src]
             node_sink[new_ids] = snk[src]
+            node_stream[new_ids] = cur_stream[src]
             n_nodes += u_pos.size
-            empty_c = subgrid_node[nc[u_pos]] < 0
-            subgrid_node[nc[u_pos][empty_c]] = new_ids[empty_c]
-            node_next[cur_node[nn_idx]] = new_ids[u_inv]
+
+            u_cells = nc[u_pos]
+            empty0 = subgrid_slots[u_cells, 0] < 0
+            subgrid_slots[u_cells[empty0], 0] = new_ids[empty0]
+            empty1 = (~empty0) & (subgrid_slots[u_cells, 1] < 0)
+            subgrid_slots[u_cells[empty1], 1] = new_ids[empty1]
+
+            winner_idx = src[u_inv]
+            winner_nid = new_ids[u_inv]
+            non_winner = np.arange(nn_idx.size) != u_pos[u_inv]
+            if non_winner.any():
+                nw_i = nn_idx[non_winner]
+                wn_i = winner_idx[non_winner]
+                sim_d2 = _seg_seg_dist_sq(
+                    old_x[nw_i],
+                    old_y[nw_i],
+                    apx[nw_i],
+                    apy[nw_i],
+                    old_x[wn_i],
+                    old_y[wn_i],
+                    apx[wn_i],
+                    apy[wn_i],
+                )
+                sim_dot = hx[nw_i] * hx[wn_i] + hy[nw_i] * hy[wn_i]
+                sim_ok = (sim_d2 <= r_merge_sq) & (sim_dot > dot_thresh)
+            else:
+                sim_ok = np.empty(0, dtype=bool)
+
+            node_next[cur_node[src]] = new_ids
+            keep_extra = np.empty(0, dtype=np.int64)
+            keep_extra_nodes = np.empty(0, dtype=np.int32)
+            if non_winner.any():
+                nw_pos = np.where(non_winner)[0]
+                for k_m in np.flatnonzero(sim_ok):
+                    pos_m = nw_pos[k_m]
+                    act_m = nn_idx[pos_m]
+                    tgt_m = int(winner_nid[pos_m])
+                    s_a = uf_find(int(cur_stream[act_m]))
+                    s_b = uf_find(int(node_stream[tgt_m]))
+                    if s_a != s_b:
+                        uf_parent[s_a] = s_b
+                        node_next[cur_node[act_m]] = tgt_m
+                    else:
+                        sim_ok[k_m] = False
+
+                nw_sep = nw_pos[~sim_ok]
+                if nw_sep.size > 0:
+                    ensure_cap(nw_sep.size)
+                    sep_ids = np.arange(n_nodes, n_nodes + nw_sep.size, dtype=np.int32)
+                    sep_act = nn_idx[nw_sep]
+                    node_x[sep_ids], node_y[sep_ids] = apx[sep_act], apy[sep_act]
+                    node_px[sep_ids], node_py[sep_ids] = old_x[sep_act], old_y[sep_act]
+                    node_hx[sep_ids], node_hy[sep_ids] = hx[sep_act], hy[sep_act]
+                    node_edge[sep_ids] = out[sep_act]
+                    node_sink[sep_ids] = snk[sep_act]
+                    node_stream[sep_ids] = cur_stream[sep_act]
+                    n_nodes += nw_sep.size
+                    node_next[cur_node[sep_act]] = sep_ids
+                    k_sep = ~term_hit[sep_act]
+                    keep_extra = sep_act[k_sep]
+                    keep_extra_nodes = sep_ids[k_sep]
+
             keep_mask = ~term_hit[src]
             keep_new = src[keep_mask]
             keep_new_nodes = new_ids[keep_mask]
+            if keep_extra.size > 0:
+                keep_new = np.concatenate([keep_new, keep_extra])
+                keep_new_nodes = np.concatenate([keep_new_nodes, keep_extra_nodes])
         else:
             keep_new = np.empty(0, dtype=np.int64)
             keep_new_nodes = np.empty(0, dtype=np.int32)
@@ -808,9 +1009,13 @@ def build_death_attenuated_dag(z, tree, eq, S=4, dot_thresh=0.7, step=0.25, maxs
         stay_idx = np.where(stay)[0]
         next_idx = np.concatenate([stay_idx, keep_new])
         cur_node = np.concatenate([cur_node[stay_idx], keep_new_nodes])
+        cur_stream = cur_stream[next_idx]
         apx, apy, alast = apx[next_idx], apy[next_idx], c[next_idx]
         hist = hist[next_idx]
         hist_ptr = hist_ptr[next_idx]
+        stay_count = np.concatenate(
+            [stay_count[stay_idx] + 1, np.zeros(keep_new.size, dtype=np.int32)]
+        )
         if keep_new.size > 0:
             m_tail = np.arange(stay_idx.size, next_idx.size)
             hist[m_tail, hist_ptr[m_tail] % 8] = alast[m_tail]
@@ -929,4 +1134,100 @@ def build_death_attenuated_dag(z, tree, eq, S=4, dot_thresh=0.7, step=0.25, maxs
         vy=vy,
         d8x=d8x,
         d8y=d8y,
+    )
+
+
+def build_hydrology_snapshot(z, sea_level=None, k=2.5, c_brune=1.0, seed=0, dag_S=2):
+    """Build full coupled depression-tree, aridity equilibrium, and S=dag_S merged DAG Q_grid snapshot."""
+    H, W = z.shape
+    outlet_mask = (z <= sea_level) if sea_level is not None else None
+    tree = build_depression_tree(z, outlet_mask=outlet_mask)
+    routing = compute_hillslope_and_spill_links(z, tree, seed=seed, outlet_mask=outlet_mask)
+    eq = solve_aridity_equilibrium(tree, routing, k=k, rain=1.0)
+    dag = build_death_attenuated_dag(
+        z, tree, eq, S=dag_S, dot_thresh=0.7, step=0.25, maxsteps=12000, seed=seed, outlet_mask=outlet_mask
+    )
+    z_eff = dag["z_eff"]
+    sink_basin = dag["sink_basin"]
+    spill_mask_id = dag["spill_mask_id"]
+    spill_node_alpha = dag["spill_node_alpha"]
+    vx_eff, vy_eff = dag["vx"], dag["vy"]
+    d8x_eff, d8y_eff = dag["d8x"], dag["d8y"]
+
+    # Map merged DAG node Q onto (H, W) cell discharge without double-counting sequential steps
+    Q_grid = np.zeros((H, W), dtype=np.float64)
+    nr = np.clip(np.rint(dag["node_y"]).astype(np.int64), 0, H - 1)
+    nc = np.clip(np.rint(dag["node_x"]).astype(np.int64), 0, W - 1)
+    np.maximum.at(Q_grid, (nr, nc), dag["Q"])
+    if outlet_mask is not None:
+        Q_grid[~outlet_mask] = np.maximum(Q_grid[~outlet_mask], 1.0)
+    else:
+        Q_grid = np.maximum(Q_grid, 1.0)
+
+    nodes = tree["nodes"]
+    n_nodes = len(nodes)
+    basin_h_eq = np.zeros(n_nodes, dtype=np.float64)
+    basin_h_spill = np.zeros(n_nodes, dtype=np.float64)
+    basin_eta_trap = np.zeros(n_nodes, dtype=np.float64)
+    basin_alpha = np.ones(n_nodes, dtype=np.float64)
+    basin_spill_xy = np.zeros((n_nodes, 2), dtype=np.float64)
+    basin_pixels = [None] * n_nodes
+
+    def collect_pixels(nid):
+        pxs = []
+        st = [nid]
+        while st:
+            cur = st.pop()
+            pxs.extend(nodes[cur]["own_pixels"])
+            st.extend(nodes[cur]["children"])
+        return np.asarray(pxs, dtype=np.int32)
+
+    for nid in range(n_nodes):
+        st = eq["node_state"][nid]
+        if st is None:
+            continue
+        node = nodes[nid]
+        basin_h_eq[nid] = st["h_eq"]
+        basin_h_spill[nid] = node["h_spill"]
+        mode = st["active_mode"]
+        if mode in ("dry", "eq_lake", "merged_closed"):
+            basin_eta_trap[nid] = 1.0
+            basin_alpha[nid] = 0.0
+            basin_pixels[nid] = collect_pixels(nid)
+        elif mode in ("spilling", "merged_spilling", "saddle_spill"):
+            q_in = max(st["Q_in"], 1e-12)
+            # Recompute exact remaining volume below h_spill from current z
+            pxs = collect_pixels(nid)
+            basin_pixels[nid] = pxs
+            v_rem = float(np.maximum(node["h_spill"] - z.ravel()[pxs], 0.0).sum()) if pxs.size else 0.0
+            tau = v_rem / q_in
+            basin_eta_trap[nid] = 1.0 - 1.0 / (1.0 + c_brune * tau)
+            basin_alpha[nid] = st["Q_out"] / q_in
+            if node["spill_out_rc"] is not None:
+                sr, sc = node["spill_out_rc"]
+                basin_spill_xy[nid] = (float(sc), float(sr))
+            elif node["spill_rc"] is not None:
+                sr, sc = node["spill_rc"]
+                basin_spill_xy[nid] = (float(sc), float(sr))
+
+    return dict(
+        outlet_mask=outlet_mask,
+        tree=tree,
+        routing=routing,
+        eq=eq,
+        z_eff=z_eff,
+        sink_basin=sink_basin,
+        spill_mask_id=spill_mask_id,
+        spill_node_alpha=spill_node_alpha,
+        Q_grid=Q_grid,
+        vx_eff=vx_eff,
+        vy_eff=vy_eff,
+        d8x_eff=d8x_eff,
+        d8y_eff=d8y_eff,
+        basin_h_eq=basin_h_eq,
+        basin_h_spill=basin_h_spill,
+        basin_eta_trap=basin_eta_trap,
+        basin_alpha=basin_alpha,
+        basin_spill_xy=basin_spill_xy,
+        basin_pixels=basin_pixels,
     )

@@ -1,6 +1,6 @@
 import numpy as np, time
-import sim
-from diag4 import mfd_field
+from . import sim
+from .sim import mfd_field
 
 def run_field(zf, p=2.0, step=0.25, S=4, maxsteps=20000, seed=0, log=print):
     H, W = zf.shape

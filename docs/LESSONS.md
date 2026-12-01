@@ -1,16 +1,18 @@
-# Lessons Learned — Hydrology-Coupled Erosion Pass (`coupled_eroder.py`)
+# Lessons Learned — Legacy Fixed-Step Eroder Audit (`coupled_eroder.py`)
 
-Records verified findings (`[RUN]`), falsified hypotheses (`[RETRACTION]`), and engineering lessons (`[HYPOTHESIS]`) from auditing [orogeny_eroded_k25.npz](procgen/orogeny_eroded_k25.npz) and iterating on [coupled_eroder.py](benchmarks/coupled_eroder.py) + [test12_coupled_eroder.py](benchmarks/test12_coupled_eroder.py). Provenance tags follow [GEMINI.md](GEMINI.md).
+> **Note:** [coupled_eroder.py](../droplet_hydrology/coupled_eroder.py) is now the **legacy fixed-step baseline**; the active main eroder is [hybrid_eroder.py](../droplet_hydrology/hybrid_eroder.py) (`droplet_hydrology.run_eroder`, see [HYBRID-RESULT.md](HYBRID-RESULT.md)). These audit lessons remain directly relevant because `hybrid_eroder.py` inherits the `3×3` `Q` widening, symmetric `q_e` deposition scaling, full-domain flight, baselevel headroom clamp, and bottom-up horizontal lake bed infill established here.
+
+Records verified findings (`[RUN]`), falsified hypotheses (`[RETRACTION]`), and engineering lessons (`[HYPOTHESIS]`) from auditing [orogeny_eroded_k25.npz](../procgen/orogeny_eroded_k25.npz) and iterating on [coupled_eroder.py](../droplet_hydrology/coupled_eroder.py) + [test12_coupled_eroder.py](../benchmarks/test12_coupled_eroder.py). Provenance tags follow [GEMINI.md](../GEMINI.md).
 
 ---
 
 ## 1. Summary of the Audit & Iteration
 
 - **Core takeaway:** Exact mass closure (`~1e-15`) and plausible hillshade previews can hide severe local geomorphic pathologies. Auditing `dz` extremes, `Q`-binned erosion/deposition fractions, and free-terrain vs. lake-mask separation revealed three distinct coupled bugs in the original erosion pass—and showed why fixing only `Q` scaling was insufficient without also fixing lake-delta fragmentation.
-- **Net result after fixing all four issues in [coupled_eroder.py](benchmarks/coupled_eroder.py):**
+- **Net result after fixing all four issues in [coupled_eroder.py](../droplet_hydrology/coupled_eroder.py):**
   - Free-flowing non-lake plugs `> 1.0 m` on the `256×256` `orogeny` crop dropped **`94 -> 0`** (`-100%`), and `> 0.5 m` dropped **`297 -> 4`** (`-98.7%`) in the matched A/B run (`varC_bedlake`, `eff_max_steps=600`). `[RUN]`
   - Free trunk channels (`Q >= 500`) shifted from `65%` eroding / `34%` aggrading (`med = -0.0176 m`) to **`90%` eroding / `7%` aggrading (`med = -0.0308 m`)**. `[RUN]`
-  - In [test12_coupled_eroder.py](benchmarks/test12_coupled_eroder.py) (`max_particle_steps=160`), depression roots improved **`667 (raw) -> 629 (old) -> 598`**, total pit volume dropped **`16,497.4 -> 15,783.6 -> 14,708.6`**, `max_ocean = 0.0000`, and mass closure held at `1.60e-15`. `[RUN]`
+  - In [test12_coupled_eroder.py](../benchmarks/test12_coupled_eroder.py) (`max_particle_steps=160`), depression roots improved **`667 (raw) -> 629 (old) -> 598`**, total pit volume dropped **`16,497.4 -> 15,783.6 -> 14,708.6`**, `max_ocean = 0.0000`, and mass closure held at `1.60e-15`. `[RUN]`
 
 ---
 
@@ -52,6 +54,6 @@ Records verified findings (`[RUN]`), falsified hypotheses (`[RETRACTION]`), and 
 
 ## 4. Open Items & Hypotheses Going Forward (`[HYPOTHESIS]`)
 
-1. **Refresh full `1024×1024` artifacts:** [orogeny_eroded_k25.npz](procgen/orogeny_eroded_k25.npz) and [orogeny_eroded_preview.png](procgen/orogeny_eroded_preview.png) still come from the pre-fix run; re-running [run_orogeny_coupled.py](benchmarks/run_orogeny_coupled.py) with a larger `max_particle_steps` (`>= 600`–`800` instead of `220`) will let trunk rivers traverse the `1024×1024` domain instead of discarding sediment at `110` cells.
+1. **Refresh full `1024×1024` artifacts:** [orogeny_eroded_k25.npz](../procgen/orogeny_eroded_k25.npz) and [orogeny_eroded_preview.png](../procgen/orogeny_eroded_preview.png) still come from the pre-fix legacy run; re-running [run_orogeny_coupled.py](../benchmarks/run_orogeny_coupled.py) (which now defaults to `run_hybrid_eroder`) will regenerate them with the main hybrid eroder.
 2. **Bank slumping / angle-of-repose relaxation:** Even with `Q_grid` widened to `3×3`, zero thermal relaxation still allows steep vertical drops near knickpoints/coastlines (`min_free_dz = -4.683 m` at epoch 1 in `varB`) and leaves `plain_grad` exit around `8.2%`. Adding angle-of-repose talus slumping (rather than uniform Gaussian smoothing) is the natural next ablation.
 3. **Safe shoreline deltas:** Any future deltaic progradation should fill strictly from the shoreline elevation contour inward/downward below `h_eq` (or blend with `bed_horizontal`) so deltas never build isolated `3×3` mounds above `h_eq` that split lake connectivity.
