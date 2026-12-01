@@ -29,8 +29,32 @@ FATE_EVAP_SPILL = 3
 FATE_STALL = 4
 
 
-def build_raw_unfilled_field(z, tree, p=2.0):
-    """Build mfd_field(z, p) on slopes, resolving open quantization terraces via tie BFS."""
+def _outlet_dist_bfs(H, W, z, pnode, outlet_mask=None):
+    """Compute BFS step distance from open sinks (border | outlet_mask) along non-increasing z over open (pnode < 0) pixels."""
+    seed = np.zeros((H, W), dtype=bool)
+    seed[0, :] = seed[-1, :] = True
+    seed[:, 0] = seed[:, -1] = True
+    if outlet_mask is not None:
+        seed |= outlet_mask
+    dist = np.full((H, W), -1, dtype=np.int32)
+    dist[seed] = 0
+    q = deque(zip(*np.nonzero(seed)))
+    while q:
+        r, c = q.popleft()
+        d_cur = int(dist[r, c])
+        nd = d_cur + 1
+        zr = z[r, c]
+        for dr, dc in NB8:
+            rr, cc = r + dr, c + dc
+            if 0 <= rr < H and 0 <= cc < W and dist[rr, cc] < 0 and pnode[rr, cc] < 0:
+                if d_cur == 0 or z[rr, cc] >= zr - 1e-12:
+                    dist[rr, cc] = nd
+                    q.append((rr, cc))
+    return dist, seed
+
+
+def build_raw_unfilled_field(z, tree, p=2.0, outlet_mask=None):
+    """Build mfd_field(z, p) on slopes, resolving open quantization terraces and outlet-adjacent flats."""
     H, W = z.shape
     vx = np.zeros((H, W), dtype=np.float64)
     vy = np.zeros((H, W), dtype=np.float64)
@@ -70,12 +94,38 @@ def build_raw_unfilled_field(z, tree, p=2.0):
         vy[use_t] = tvy[use_t]
         ws[use_t] = tws[use_t]
 
+    if outlet_mask is not None and "pixel_node" in tree:
+        pnode = tree["pixel_node"]
+        need_out = (ws == 0) & (~outlet_mask) & (pnode < 0)
+        if need_out.any():
+            dist_out, _ = _outlet_dist_bfs(H, W, z, pnode, outlet_mask=outlet_mask)
+            ovx = np.zeros((H, W), dtype=np.float64)
+            ovy = np.zeros((H, W), dtype=np.float64)
+            ows = np.zeros((H, W), dtype=np.float64)
+            for dr, dc in NB8:
+                sh_d = np.full((H, W), 10**9, dtype=np.int32)
+                sh_z = np.full((H, W), np.inf)
+                r0, r1 = max(0, -dr), H - max(0, dr)
+                c0, c1 = max(0, -dc), W - max(0, dc)
+                sh_d[r0:r1, c0:c1] = dist_out[r0 + dr : r1 + dr, c0 + dc : c1 + dc]
+                sh_z[r0:r1, c0:c1] = z[r0 + dr : r1 + dr, c0 + dc : c1 + dc]
+                d = np.hypot(dr, dc)
+                valid = (dist_out > 0) & (sh_d >= 0) & (sh_d < dist_out) & ((sh_d == 0) | (sh_z <= z + 1e-12))
+                s = np.where(valid, (dist_out - sh_d) / d, 0.0)
+                ovx += s * dc / d
+                ovy += s * dr / d
+                ows += s
+            use_o = need_out & (ows > 0)
+            vx[use_o] = ovx[use_o]
+            vy[use_o] = ovy[use_o]
+            ws[use_o] = ows[use_o]
+
     ws[ws == 0] = 1.0
     return vx / ws, vy / ws
 
 
-def _d8_open_dir(z, tree):
-    """Steepest-descent unit D8 vectors on z, breaking open-terrace ties via open_terrace_dist."""
+def _d8_open_dir(z, tree, outlet_mask=None):
+    """Steepest-descent unit D8 vectors on z, breaking open-terrace ties and outlet-adjacent flats."""
     H, W = z.shape
     tie = tree["open_terrace_dist"].astype(np.float64)
     best_s = np.zeros((H, W), dtype=np.float64)
@@ -111,6 +161,27 @@ def _d8_open_dir(z, tree):
             best_ts[m] = ts[m]
             best_dx[m] = dc / d
             best_dy[m] = dr / d
+
+    if outlet_mask is not None and "pixel_node" in tree:
+        pnode = tree["pixel_node"]
+        need_out = (np.hypot(best_dx, best_dy) < 1e-9) & (~outlet_mask) & (pnode < 0)
+        if need_out.any():
+            dist_out, _ = _outlet_dist_bfs(H, W, z, pnode, outlet_mask=outlet_mask)
+            best_ds = np.zeros((H, W), dtype=np.float64)
+            for dr, dc in NB8:
+                sh_d = np.full((H, W), 10**9, dtype=np.int32)
+                sh_z = np.full((H, W), np.inf)
+                r0, r1 = max(0, -dr), H - max(0, dr)
+                c0, c1 = max(0, -dc), W - max(0, dc)
+                sh_d[r0:r1, c0:c1] = dist_out[r0 + dr : r1 + dr, c0 + dc : c1 + dc]
+                sh_z[r0:r1, c0:c1] = z[r0 + dr : r1 + dr, c0 + dc : c1 + dc]
+                d = np.hypot(dr, dc)
+                valid = (dist_out > 0) & (sh_d >= 0) & (sh_d < dist_out) & ((sh_d == 0) | (sh_z <= z + 1e-12))
+                ds = np.where(valid, (dist_out - sh_d) / d, 0.0)
+                m = need_out & (ds > best_ds)
+                best_ds[m] = ds[m]
+                best_dx[m] = dc / d
+                best_dy[m] = dr / d
     return best_dx, best_dy
 
 
@@ -255,8 +326,8 @@ def compute_hillslope_and_spill_links(z, tree, seed=0, outlet_mask=None):
     H, W = z.shape
     nodes = tree["nodes"]
     n_nodes = len(nodes)
-    vx, vy = build_raw_unfilled_field(z, tree, p=2.0)
-    d8x, d8y = _d8_open_dir(z, tree)
+    vx, vy = build_raw_unfilled_field(z, tree, p=2.0, outlet_mask=outlet_mask)
+    d8x, d8y = _d8_open_dir(z, tree, outlet_mask=outlet_mask)
 
     rng = np.random.default_rng(seed)
     if outlet_mask is not None:
@@ -1120,6 +1191,7 @@ def build_death_attenuated_dag(
         node_next=node_next,
         node_edge=node_edge,
         node_sink=node_sink,
+        droplet_root=droplet_root,
         droplet_fate=d_fate,
         reaches_edge=reaches_edge,
         reaches_sink=reaches_sink,

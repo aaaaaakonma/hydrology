@@ -21,7 +21,7 @@ from .death_infill_solver import (
     compute_hillslope_and_spill_links,
     solve_aridity_equilibrium,
 )
-from .depression_tree import build_depression_tree
+from .depression_tree import breach_thin_saddles, build_depression_tree
 from .hybrid_eroder import (
     ray_stepsize_pixel_center,
     run_hybrid_eroder,
@@ -41,6 +41,7 @@ __all__ = [
     "upwind_downhill_grad",
     "build_hydrology_snapshot",
     "build_depression_tree",
+    "breach_thin_saddles",
     "compute_hillslope_and_spill_links",
     "solve_aridity_equilibrium",
     "build_death_attenuated_dag",

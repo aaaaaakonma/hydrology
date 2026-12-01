@@ -457,3 +457,110 @@ Decoupling $(\hat{g}\cdot\hat{u}_i)_+^p$ from Horn 3×3 confirms the cone accura
 ## 17. Experiment 13+ — Hybrid McDonald-Grafted Eroder Promotion (`droplet_hydrology/hybrid_eroder.py`)
 
 See [HYBRID-RESULT.md](HYBRID-RESULT.md) for the full audit, bug fixes, and pre-registered benchmarks (`ab_mcdonald.py`, H3/H4/H5, and `256×256` `orogeny_raw.npz` shootout). `hybrid_eroder.py` (`droplet_hydrology.run_eroder` / `run_hybrid_eroder`) is now elevated as the **main eroder**, superseding the fixed-step `coupled_eroder.py` baseline (`1.88×` faster, `0` free plugs `> 1 m`, deeper trunk incision `-0.0167 m` vs `-0.0092 m`, `1.75e-13` mass closure).
+
+---
+
+## 18. Experiment 13 — Isotropic `S=4` DAG Merge Bias & Eulerian Shootout (`benchmarks/test13_merge_bias.py`, `droplet_hydrology/death_infill_solver.py`)
+
+### Pre-Registered Hypotheses
+1. On 16-angle tilted planes (`0°..337.5°`), `D4` / `D8` (`1×` and `4×`) exhibit strong facet locking (`Max|AngErr| >= 15°`), `D-inf` reduces error (`~3–7°`) with `Spread90 >= 2.5 px`, `MFD(1.1)` keeps `Max|AngErr| <= 1.5°` with `Spread90 >= 4 px`, and isotropic DAG merging (`V2_iso_dist`) achieves `Spread90 = 0.00 px`, `Max|AngErr| < 1.0°`, and `OutCV < 0.06` (`>= 10×` lower than the square-cell merge `baseline`).
+2. Ported `build_death_attenuated_dag` (`V2_iso_dist`, shuffled spawn order + `3×3` sub-cell segment distance + Union-Find cycle prevention) achieves `0.0000%` cycles, `>= 99.9%` reach, and `0 / 0` `dead_int (all / Q>=100)` across real DEMs.
+
+### Results `[RUN]` (`py benchmarks/test13_merge_bias.py`)
+- **16-Angle Tilted Planes (`101×101` disk `r<=34 -> r>=46`) & Rotated `5:1` V-Valley:**
+  - `1x D8`: `Max|AngErr| = 16.16°`, `RMS = 7.70°`, `Max|MeanLat| = 20.16 px`, `MeanSpread90 = 0.00 px`.
+  - `4x D8`: `Max|AngErr| = 20.30°`, `RMS = 8.76°`, `Max|MeanLat| = 24.82 px`, `MeanSpread90 = 0.00 px`.
+  - `1x / 4x D-inf`: `Max|AngErr| = 4.07°`, `RMS = 2.87°`, `Max|MeanLat| = 5.28 / 5.26 px`, `MeanSpread90 = 6.28 / 3.07 px`.
+  - `1x / 4x MFD(1.1)`: `Max|AngErr| = 0.30°`, `RMS = 0.21°`, `Max|MeanLat| = 0.38 px`, `MeanSpread90 = 19.67 / 9.83 px`.
+  - `DAG baseline` (square merge): `Max|AngErr| = 0.81°`, `RMS = 0.33°`, `Max|MeanLat| = 1.05 px`, `MeanSpread90 = 0.00 px`; full-disk `OutCV = 0.576` (`270` @ `0°` vs `98` @ `45°` vs `87` @ `22.5°`); V-valley `Worst|Q_Bias| = 0.143 px`, `MeanCorrRMS = 0.024 px`.
+  - **`DAG V2_iso_dist` (ported into `death_infill_solver.py`):** `Max|AngErr| = 0.70°`, `RMS = 0.31°`, `Max|MeanLat| = 0.90 px`, `MeanSpread90 = 0.00 px`; full-disk **`OutCV = 0.039`** (`95 / 95 / 89`, **`14.8×` reduction** vs `baseline`, `0.000%` cycles); V-valley **`Worst|Q_Bias| = 0.106 px`, `MeanCorrRMS = 0.000 px`**.
+- **Ported `build_death_attenuated_dag` (`k=0.5`, `S=4`, `seed=0`):**
+  - `jacksboro` (`12.40 s`, `964,072` nodes), `canyon_az` (`7.47 s`, `500,628` nodes), `meander_ms` (`5.87 s`, `433,163` nodes), `fan_nv` (`14.50 s`, `500,954` nodes): all **`0.0000%` cycles**, **`100.000%` `ReachEdge`**, **`0 / 0` `Dead(all/Q>=100)`**, `Mono<0.9 ∈ [0.0022%, 0.0857%]`.
+
+### Takeaway
+- **H5 (`S=4` merge-lattice anisotropy) resolved:** Replacing nearest-sub-cell bucket merging (`OutCV = 0.576`) with shuffled-order isotropic `3×3` sub-cell segment-distance merging (`V2_iso_dist`) eliminated lattice directional bias (`OutCV = 0.039`) while keeping `0.0000%` cycles.
+
+---
+
+## 19. Experiment 14 — Independent Landlab 2.11 Benchmark & `outlet_mask` Stall Fix (`benchmarks/test14_landlab_benchmark.py`)
+
+### Pre-Registered Hypotheses
+- **H1:** At `k=0`, `build_depression_tree` root `V_exact_spill * dx²` matches Landlab `PriorityFloodFlowRouter` fill volume within `< 1e-9` on `test4` and `< 1e-6` on real DEMs, while `k > 0` aridity equilibrium diverges from Landlab's `k=0` infinite-water assumption (`< 90%` filled volume at `k=10` on `fan_nv`).
+- **H2:** On 16-angle planes and radial cone (`r=10 -> 65 @ 22.5°`), `DAG V2_iso` keeps `Spread90 = 0.00 px / 0.00°` and `|AngErr| < 1.5°`, beating Landlab `D8` (`>= 15°`) and `DINF` (`Spread90 >= 8°` on cone).
+- **H3:** On 4 real DEMs at `k=0`, `DAG` conserves `Q_out/N ∈ [0.999, 1.001]` with `0` cycles/dead-ends, `r_log10 >= 0.85`, `Med(DAG/LL_D8 3×3) ∈ [0.85, 1.15]`, `Agree <= 3 >= 97%`, and `Med(DAG/LL_MFD) > 1.2` on `fan_nv`.
+- **H4:** On `dammed_valley` (`k=25.0`), Landlab `Fastscape`/`SPACE` (`k=0`) still drains/erodes downstream whereas `hybrid_eroder` traps sediment (`deep_floor mean_dz > +1.0 m`, closure `< 1e-12`); on `orogeny_256`, `hybrid_eroder` vs. `SpaceLargeScaleEroder` exposes runtime/plug refinement targets.
+
+### Bug Caught & Fixed Before Full Run (`[RUN]`)
+- **Initial `outlet_mask` stall failure exposed by Test 1:** When `outlet_mask = border_mask` was passed to `build_depression_tree` / `compute_hillslope_and_spill_links`, `jacksboro` hit **`1,455` hillslope stalls** (`canyon_az`: `71`, `meander_ms`: `234`, `fan_nv`: `76`; `Q_out(k=0) = 98.939%` on `jacksboro`).
+- **Root cause:** `build_depression_tree` treats `outlet_mask` as open sinks (`is_open = True`, `pixel_node = -1`) regardless of border elevation, whereas `build_raw_unfilled_field` and `_d8_open_dir` only checked `z` descent and never routed `ws == 0 & pixel_node < 0` pixels toward `outlet_mask`. Furthermore, an initial BFS fix checking `pixel_leaf < 0` misrouted `4` pixels on `fan_nv` (`(228,2)` merge/flat ping-pong) because internal merged nodes have `pixel_leaf == -1` while `pixel_node >= 0`.
+- **Fix landed in [death_infill_solver.py](../droplet_hydrology/death_infill_solver.py):** Added `_outlet_dist_bfs` enforcing strict lexicographic `(z, tie, dist_out)` Lyapunov descent strictly on `pixel_node < 0` cells (`compute_hillslope_and_spill_links` passes `outlet_mask=outlet_mask`) and exposed `droplet_root` in `build_death_attenuated_dag`. Verified **`0` stalls and `100.000%` `Q_out`** across all 4 DEMs even with `outlet_mask = border_mask`.
+
+### Results `[RUN]` (`py benchmarks/test14_landlab_benchmark.py`, `411.1 s`)
+- **Test 1 (Depression Volume `k=0` & Aridity `k>0`):**
+  - `TreeVol` vs. Landlab `LL_FillVol` matched to **`2.11e-14`** (`test4_cascade`: `92,230.19`), **`2.80e-13`** (`jacksboro`: `34,124.00`), **`4.50e-13`** (`canyon_az`: `1,027.84`), **`5.05e-13`** (`meander_ms`: `1,939.11`), and **`1.76e-13`** (`fan_nv`: `444.53`; `LL_Qout = 99.870%` vs. `DAG 100.000%`).
+  - On `orogeny_256` (`dx=2.0`, `z <= 0.0` coastal mask), `TreeVol = 65,989.59` (`Q_out(k=0) = 100.000%`) vs. Landlab `LL_FillVol = 129,840.20` (`LL_Qout = 100.447%`) because RichDEM `PriorityFloodFlowRouter` fills interior ocean bays and ignores interior `BC_NODE_IS_FIXED_VALUE` nodes.
+  - At `k = 10.0`, `Vol(k=10)/k0` dropped to `81.092%` (`fan_nv`), `18.404%` (`meander_ms`), `18.370%` (`orogeny_256`), and `2.362%` (`test4_cascade`), confirming H1b.
+- **Test 2 (Analytic Routing & Ray-Stepper):**
+  - 16-angle planes: `DAG V2_iso` (`0.60°` max / `0.28°` rms / `0.00 px` spread) vs. Landlab `D8` (`16.16° / 7.70°`), `DINF` (`4.07° / 2.87° / 6.28 px`), `MFD` (`0.00° / 0.00° / 15.72 px`).
+  - Radial cone (`22.5°`, `r=10 -> 65`): `DAG V2_iso` (`+1.05° / 0.00°`) vs. Landlab `D8` (`+17.96° / 0.00°`), `DINF` (`+6.38° / 18.94°`), `MFD` (`+2.24° / 37.06°`).
+  - Rotated `5:1` V-valley: `DAG V2_iso` (`Worst|Q_Bias| = 0.182 px`, `MeanCorrRMS = 0.000 px`) vs. Landlab `PF` (`0.105–0.174 px`, `0.000–0.080 px`).
+  - `64×64` planes (`Q/L_exact` at `0° / 22.5° / 45°`): `hybrid_eroder` ray-stepper held **`1.016 / 1.011 / 1.009`** vs. Landlab `FlowDir D8` (`1.016 / 0.660 / 0.721`), `DINF` (`1.016 / 0.926 / 0.721`), and `MFD` (`1.016 / 1.315 / 1.395`).
+- **Test 3 (Real-DEM Discharge & Outlets at `k=0.0`, `Q_out/N = 1.0000`, `0.0000%` cyc, `0` dead):**
+  - `canyon_az`: `Agree<=3 = 99.07%`, `r_log10 = 0.924 / 0.916 / 0.917`, `Med(DAG/D8) = 0.950`, `Med(DAG/MFD) = 1.008`.
+  - `meander_ms`: `Agree<=3 = 98.59%`, `r_log10 = 0.917 / 0.915 / 0.903`, `Med(DAG/D8) = 0.952`, `Med(DAG/MFD) = 0.981`.
+  - **`jacksboro` & `fan_nv` partial H3 falsification:** `Agree<=3` vs. Landlab `D8` dropped to **`83.79%`** (`jacksboro`, `r = 0.895`) and **`21.01%`** (`fan_nv`, `r = 0.566 / 0.617 / 0.717`, `Med(DAG/MFD) = 1.168`). A follow-up check confirmed `agree(DAG, zf_D8) = 99.28%` (`jacksboro`) and `91.92%` (`fan_nv`), whereas `agree(zf_D8, LL_D8) = 84.35%` and `20.36%` — showing that `priority_flood_eps` (`eps=1e-3`) vs. RichDEM (`PriorityFloodFlowRouter`) pick different exit corners on `jacksboro` quantization terraces and `fan_nv`'s `-80 m` flat playa.
+- **Test 4 (Erosion Shootout):**
+  - **Dammed valley (`96×96`):** Landlab `Fastscape (k=0)` and `SPACE (k=0)` incised the lip (`-2.466 m / -1.137 m`), scoured downstream (`-6.011 m / -5.648 m`), and drained/eroded the upstream lake floor (`-6.596 m / -8.846 m`). `hybrid_eroder` trapped lake sediment (`DeepFloor = +1.4178 m` @ `k=0.5`, `+2.6760 m` @ `k=25.0`; closure `6.95e-16` / `2.54e-16`).
+  - **`orogeny_256` (`raw`: `660` roots, `TotV = 16,242.4`):** Landlab `SPACE (k=0)` ran in **`35.5 s`** (`578` roots, `TotV = 10,647.4`, `0 / 0` plugs, `Trunk_med = -0.0771 m`, `96.2%` eroding, `MaxOcean = -0.0030`), whereas `hybrid_eroder (k=2.5)` ran in **`74.5 s`** (`604` roots, `TotV = 14,873.0`, `0 / 2` plugs `>1 m / >0.5 m`, `Trunk_med = -0.0348 m`, `95.7%` eroding, `MaxOcean = 0.0000`).
+
+---
+
+## 20. Experiment 15 — NHDPlus HR Ground-Truth Validation & Human-Alteration Audit (`benchmarks/test15_nhd_validation.py`, `docs/NHD_TEST_PLAN.md`)
+
+### Pre-Registered Hypotheses & Human-Alteration Predictions
+- See [NHD_TEST_PLAN.md](NHD_TEST_PLAN.md) (`H-NHD-1` centerlines, `H-NHD-2` `TotDASqKM`, `H-NHD-3` `NHDWaterbody`, `H-NHD-4` deferred widths; strictly zero stream burning).
+- **Pre-run human-alteration hypotheses (`[HYPOTHESIS]`):** Un-culverted road embankments in `30 m` 3DEP would create `Tree_px >> WB_px` false impoundments in both `build_depression_tree` and Landlab; agricultural ditches (`FType=336`) and levees in `2_meander_ms` would degrade all unburned routers identically; `3_arid_ivanpah` highway berms/canals would break `TotDASqKM` scaling (`r_log10 < 0.85`).
+
+### Results `[RUN]` (`py -u benchmarks/test15_nhd_validation.py`, `947.9 s`, `30 m` 3DEP `EPSG:5070`)
+- **`1_steep_ky` (`051002040205`, `433×499`, `A_th = 0.643 km²`):**
+  - `DAG_V2_iso(k=0)`: **`p50_Rec = 0.55 px`**, `p90_Rec = 19.24 px`, **`Sym_p50 = 0.57 px`** (beating Landlab `D8` `0.67`, `Dinf` `0.68`, `Quinn` `0.76 px`), `F1@1.5p = 0.665`; `TotDASqKM (N=74)` **`r_log10 = 0.953`** at `5×5` (`0.952` at `3×3`, `0.202` at `1×1`, `med = 0.89`, `66%` within `±25%`, vs. Landlab `0.955`).
+  - Lakes: `WB_px = 86` vs. `Tree_px = 3,084` (`IoU_Tree = 0.002 == IoU_LL`), `MedSpillDist = 4.56 px` (road fills).
+- **`5_reservoir_tn` (`060102051105`, `912×881`, `A_th = 0.004 km²`):**
+  - `DAG_V2_iso(k=0)`: **`p50_Rec = 0.18 px`**, `p90_Rec = 0.53 px`, **`Sym_p50 = 2.86 px`**, **`F1@1.5p = 0.379`** (beating Landlab `0.295–0.304`); `TotDASqKM (N=322)` **`r_log10 = 0.935`** at `5×5` (`0.887` at `3×3`, `0.473` at `1×1`, `med = 0.86`, vs. Landlab `0.939–0.942`).
+  - **Hydro-flattened reservoir failure diagnosed (`[RUN]`):** `WB_px = 8,835`, `Tree_px = 6,547`, **`IoU_Tree = 0.054` vs. `IoU_LL = 0.428`**. Follow-up diagnostic confirmed **`8,684 / 8,835` (`98.3%`)** of mapped reservoir pixels in 3DEP are **hydro-flattened to constant `z = h_spill` touching the spillway**, causing `_classify_flats` in `depression_tree.py` to mark them `open_terrace_dist > 0` (`pixel_node = -1`, `WB & Tree_lake = 790`, vs. `WB & LL_flooded = 6,460`, `IoU(Tree | WB&tie>0) = 0.605`).
+- **`2_meander_ms` (`080302071002`, `473×416`, `A_th = 1.225 km²`):**
+  - All 4 routers degraded identically: `Sym_p50 = 4.07 px` (`DAG`) vs `3.97–4.12 px` (`Landlab`), `F1@1.5p = 0.363` vs `0.353–0.356`, `TotDASqKM` `r_log10 = -0.083` (`DAG`) vs `-0.136 / -0.133` (`Landlab`), `WB_px = 699` vs `Tree_px = 18,519` (`IoU = 0.026` both). Confirms human ditch/levee + flat-DEM limits without stream burning.
+- **`3_arid_ivanpah` (`160600151300`, `1032×526`, `A_th = 0.191 km²`) & `4_kettle_mn` (`070101050101`, `533×523`, `A_th = 0.055 km²`):**
+  - `p50_Rec = 0.74 / 0.59 px` (`DAG`) vs `0.43–0.74 px` (`Landlab`), while small `A_th` caused `p50_Prec = 19.52 / 44.92 px` (Landlab `19.41–47.60 px`); `TotDASqKM` `r_log10 = +0.114 / -0.015` (Landlab `-0.062..+0.002`).
+  - Lakes/Playas: `3_arid_ivanpah` `IoU_Tree = 0.699 == IoU_LL` (`WB_px = 73,975`, `Tree_px = 105,791`), `1/3` Playas closed at `k=10` (`MedSpillDist = 24.85 px`); `4_kettle_mn` `IoU_Tree = 0.387 > IoU_LL = 0.377` (`182/203` lakes spilling at `k=2.5`, `MedSpillDist = 69.34 px`).
+
+---
+
+## 21. Experiment 15b — Surface-Lake Detection, Thin-Saddle Culvert Breaching & `_active_mode` Fix (`droplet_hydrology/depression_tree.py`, `benchmarks/test15_nhd_validation.py`)
+
+### Pre-Registered Hypotheses & Ablation Findings
+- **H-FIX-1 (Hydro-flattened surface lakes):** Promoting compact constant-`z` `tie > 0` pools (`area >= 25`, `max_tie >= 10`, `n_low <= 0.05 * n_high`, `n_low <= 0.10 * area`) to zero-depth root nodes in [`_detect_surface_lakes`](../droplet_hydrology/depression_tree.py) preserves `test14` `TreeVol` (`0.00` volume added) while lifting `5_reservoir_tn` `IoU_Tree` from `0.054` to `>= 0.44` (beating Landlab `0.428`).
+- **H-FIX-2 (Thin-saddle culvert breaching without stream burning):** [`breach_thin_saddles`](../droplet_hydrology/depression_tree.py) (`max_width = 2`, `max_carve_ratio = 0.05`, `min_drop = 0.25`, protecting `flat_floor_id >= 20 px` lakes) drains road-dammed valleys without draining kettle/playa lakes and avoids Landlab `depression_handler='breach'`'s `TotDASqKM` collapse (`r5 = 0.025–0.050`).
+- **H-FIX-3 (`_active_mode` closed-state bug):** Counting `"separate"` / `"saddle_borderline"` (`overtop = False`, `Q_out = 0.0`) as closed states in `test15_nhd_validation.py` lifts `3_arid_ivanpah` `Playa_cl@10` from `1/3` to `3/3`.
+- **`[RETRACTION]` of aggressive `width=3` breaching and blind `pre_resolve_micropits(5.0)` (`scratch/eval_variants_nhd.py`):** In pre-edit ablations, `max_width=3, max_carve_ratio=0.10, min_drop=0.15` (`483` breaches on `4_kettle_mn`) collapsed `TotDASqKM r5` back from `+0.754` to `-0.014`, and `pre_resolve_micropits(5.0)` filled real small NHD ponds (`Lake_sp@2.5` fell `2/7 -> 0/7` on `1_steep_ky`, `14/14 -> 7/14` on `2_meander_ms`, `190/203 -> 101/203` on `4_kettle_mn`). Both were rejected.
+
+### Post-Edit Results `[RUN]`
+- **Regression Check (`test14` Test 1 & Test 3):**
+  - `TreeVol` vs. Landlab `LL_FillVol` remained identical (`RelErr = 2.11e-14` `test4_cascade`, `2.80e-13` `jacksboro`, `4.50e-13` `canyon_az`, `5.05e-13` `meander_ms`, `1.76e-13` `fan_nv`), `0` hillslope stalls (including `outlet_mask = border_mask`), `Q_out/N = 1.0000`, `0.0000%` cycles, `Dead = 0`, `Agree<=3 = 83.78% / 99.07% / 98.59% / 21.01%`.
+- **Full NHD Suite (`py -u benchmarks/test15_nhd_validation.py`, `1343.7 s`):**
+  - **`5_reservoir_tn` (`WB_px = 8,835`):** `IoU_Tree` jumped **`0.054 -> 0.441`** (raw, beating `IoU_LL = 0.428`) and **`0.457`** (`Br2`, beating `IoU_LL = 0.443`), resolving `7/12` lakes (`MedSpillDist = 8.23 px`), with `Sym_p50 = 2.86 / 2.85 px` (`F1@1.5p = 0.379`) and `TotDASqKM r5 = 0.935 / 0.925`.
+  - **`4_kettle_mn` (`WB_px = 16,391`):** `breach_thin_saddles` (`165` breaches) jumped `TotDASqKM r5` from **`-0.015 -> +0.755`** (and lifted `LL_onBr2` from `-0.054 -> +0.760`, whereas Landlab `depression_handler='breach'` failed at `-0.036`), lifted `IoU_Tree` **`0.387 -> 0.452`** (beating `IoU_LL = 0.437`), improved `Lake_sp@2.5` (`182/203 -> 188/203`), and improved `H-NHD-1` (`p90_Rec: 3.34 -> 1.04 px`, `F1@1.5p: 0.082 -> 0.113`).
+  - **`3_arid_ivanpah` (`WB_px = 73,975`):** `_active_mode` fix confirmed **`3/3` Playas closed at `k=10`** (`4/4` lakes spilling at `k=2.5`), `IoU_Tree = 0.699` preserved under `Br2` (`5` breaches).
+  - **`1_steep_ky` & `2_meander_ms` honest limits:** On `1_steep_ky`, `Br2` (`21` breaches) preserved `Sym_p50 = 0.56 px` and `r5 = 0.953`, trimming `Tree_px` `3,084 -> 2,976` (with `~1.7k` `< 20 px` DEM noise pits remaining unbreached by conservative `1–2 px` `max_carve_ratio=0.05` rules). On flat `2_meander_ms` (`28` breaches), `Tree_px` fell `18,519 -> 17,774` (`Lake_sp: 13/14 -> 14/14`) while `Sym_p50` degraded slightly (`4.07 -> 4.77 px`; `LL_onBr2` `4.00 -> 4.79 px`), showing thin-saddle breaching should be used cautiously on ultra-flat ditched floodplains (`slope < 0.001`). Landlab `depression_handler='breach'` failed badly on `1_steep_ky` (`Sym_p50 = 26.70 px`, `r5 = 0.050`) and `2_meander_ms` (`Sym_p50 = 65.04 px`, `r5 = -0.022`).
+
+---
+
+## 22. Consolidated Failures, Insights & Next-Step Hypotheses (`[RUN]` / `[HYPOTHESIS]`)
+
+| Finding / Failure Mode | Provenance | Concrete Next-Step Hypothesis (`[HYPOTHESIS]`) |
+|---|---|---|
+| **3DEP hydro-flattened reservoirs (`5_reservoir_tn`) recovered by `_detect_surface_lakes`** | `[RUN]` (`test15b` `IoU: 0.054 -> 0.441 / 0.457`) | Fixed in `depression_tree.py` with zero `test14` volume/stall regression; remaining gap vs. `1.0` comes from sloped `tie=1` river arms and residual road/noise pits. |
+| **Thin-saddle culvert breaching (`breach_thin_saddles`) rescues `4_kettle_mn` (`r5: -0.015 -> +0.755`)** | `[RUN]` (`test15b` `IoU: 0.387 -> 0.452`) | Gate or skip `breach_thin_saddles` on ultra-flat alluvial floodplains (`2_meander_ms` `Sym_p50: 4.07 -> 4.77 px`); investigate distinguishing `< 20 px` noise pits from real small ponds without filling real ponds. |
+| **`hybrid_eroder` (`74.5 s`, `2` plugs `>0.5 m`, `TotV=14,873`) vs. Landlab `SPACE` (`35.5 s`, `0`, `10,647`)** | `[RUN]` (`test14` `orogeny_256`) | Add mass-conserving angle-of-repose talus slumping ($S > S_{\text{repose}}$) + snapshot reuse / vectorized hot loops to match `SPACE` speed and clear residual `>0.5 m` plugs while keeping `~1e-13` closure. |
+| **Uniform rain on `3_arid_ivanpah` (`Playa = 3/3`, `TotDASqKM r5 = 0.114`) & `1×1` vs `5×5` centerline offset** | `[RUN]` (`test15` / `test15b`) | Test orographic upland `rain(x, y)` + fan infiltration loss (`loss_per_step`) against NHD `FCode` (`46006` perennial vs `46003`/`46007` intermittent/ephemeral); use `10 m`/`1 m` 3DEP for Stage-2 `H-NHD-4` cross-section widths. |
+| **Flat-playa tie-breaking divergence (`agree(zf_D8, LL_D8) = 20.36%` on `fan_nv`)** | `[RUN]` (`test14` Test 3) | Recognize that sub-millimeter tie ramps (`priority_flood_eps` vs. RichDEM) are inherently non-unique on flat playas; evaluate catchment/outlet accuracy on sloped/channeled basins or NHD `WBD` divides rather than flat-playa corner exits. |

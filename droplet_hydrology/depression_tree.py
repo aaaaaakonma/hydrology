@@ -163,7 +163,106 @@ def _build_node_curves(node, nodes):
     node["depth"] = float(h_end - h_start)
 
 
-def build_depression_tree(z, outlet_mask=None):
+def _detect_surface_lakes(
+    z,
+    tie,
+    pixel_node,
+    pixel_leaf,
+    nodes,
+    root_basins,
+    outlet_mask=None,
+    min_cells=25,
+    min_max_tie=10,
+    max_low_high_ratio=0.05,
+    max_low_area_ratio=0.10,
+):
+    """Promote compact constant-elevation tie>0 pools (hydro-flattened lakes) to zero-depth lake roots."""
+    H, W = z.shape
+    tmask = (tie > 0) & (pixel_node < 0)
+    tmask[0, :] = tmask[-1, :] = tmask[:, 0] = tmask[:, -1] = False
+    if outlet_mask is not None:
+        tmask &= ~outlet_mask
+
+    vis = np.zeros((H, W), dtype=bool)
+    rs, cs = np.nonzero(tmask)
+    for r0, c0 in zip(rs.tolist(), cs.tolist()):
+        if vis[r0, c0]:
+            continue
+        z0 = float(z[r0, c0])
+        q = deque([(r0, c0)])
+        vis[r0, c0] = True
+        pts = []
+        n_low = 0
+        n_high = 0
+        max_t = 0
+        exit_rc = None
+        exit_out_rc = None
+        best_out_z = 1e300
+
+        while q:
+            r, c = q.popleft()
+            pts.append((r, c))
+            if tie[r, c] > max_t:
+                max_t = int(tie[r, c])
+            for dr, dc in NB8:
+                rr, cc = r + dr, c + dc
+                if 0 <= rr < H and 0 <= cc < W:
+                    is_b = (
+                        rr == 0
+                        or rr == H - 1
+                        or cc == 0
+                        or cc == W - 1
+                        or (outlet_mask is not None and bool(outlet_mask[rr, cc]))
+                    )
+                    if z[rr, cc] == z0 and tmask[rr, cc] and not vis[rr, cc]:
+                        vis[rr, cc] = True
+                        q.append((rr, cc))
+                    elif z[rr, cc] < z0 or is_b:
+                        n_low += 1
+                        if z[rr, cc] < best_out_z:
+                            best_out_z = float(z[rr, cc])
+                            exit_rc = (r, c)
+                            exit_out_rc = (rr, cc)
+                    elif z[rr, cc] > z0:
+                        n_high += 1
+
+        area = len(pts)
+        if (
+            area >= min_cells
+            and max_t >= min_max_tie
+            and exit_rc is not None
+            and n_low <= max_low_high_ratio * max(n_high, 1)
+            and n_low <= max_low_area_ratio * area
+        ):
+            nid = len(nodes)
+            own_px = [r * W + c for r, c in pts]
+            nd = dict(
+                id=nid,
+                is_leaf=True,
+                is_surface_lake=True,
+                h_floor=z0,
+                h_spill=z0,
+                base_A=0.0,
+                base_V=0.0,
+                seed_rc=pts[0],
+                children=[],
+                parent=-1,
+                spill_type="open",
+                spill_rc=exit_rc,
+                spill_out_rc=exit_out_rc,
+                own_pixels=own_px,
+                own_z=[z0] * area,
+                n_cells=area,
+            )
+            _build_node_curves(nd, nodes)
+            nodes.append(nd)
+            root_basins.append(nid)
+            for r, c in pts:
+                pixel_node[r, c] = nid
+                pixel_leaf[r, c] = nid
+
+
+def build_depression_tree(z, outlet_mask=None, detect_flat_lakes=True, min_flat_lake_cells=25):
     """Build exact depression merge/spill tree from raw 2D DEM z.
 
     Parameters
@@ -173,6 +272,12 @@ def build_depression_tree(z, outlet_mask=None):
     outlet_mask : bool array (H, W), optional
         Baselevel sink mask (e.g. ocean `z <= sea_level`). Cells in `outlet_mask`
         are immediately open sinks and excluded from closed-basin storage.
+    detect_flat_lakes : bool, default True
+        If True, promote compact constant-elevation ``tie > 0`` pools (hydro-flattened
+        lakes/reservoirs touching a narrow spillway) to zero-depth root nodes without
+        changing total depression fill volume.
+    min_flat_lake_cells : int, default 25
+        Minimum cell area for hydro-flattened surface-lake detection.
 
     Returns a dict containing:
     - nodes: list of basin node dicts (leaves and internal merged nodes)
@@ -449,12 +554,224 @@ def build_depression_tree(z, outlet_mask=None):
         else:
             node["n_cells"] = len(node["own_pixels"]) + sum(nodes[c]["n_cells"] for c in node["children"])
 
+    pnode_2d = pixel_node.reshape(H, W)
+    pleaf_2d = pixel_leaf.reshape(H, W)
+    if detect_flat_lakes:
+        _detect_surface_lakes(
+            z,
+            tie,
+            pnode_2d,
+            pleaf_2d,
+            nodes,
+            root_basins,
+            outlet_mask=outlet_mask,
+            min_cells=min_flat_lake_cells,
+        )
+
     return dict(
         nodes=nodes,
         root_basins=root_basins,
-        pixel_leaf=pixel_leaf.reshape(H, W),
-        pixel_node=pixel_node.reshape(H, W),
+        pixel_leaf=pleaf_2d,
+        pixel_node=pnode_2d,
         open_terrace_dist=tie,
         flat_floor_id=flat_floor_id,
         n_floors=n_floors,
     )
+
+
+def _find_thin_saddle_breach(
+    zb,
+    basin_tag,
+    claimed,
+    rid,
+    rs_b,
+    cs_b,
+    nd,
+    h_protect,
+    max_width,
+    max_carve_ratio,
+    min_drop,
+):
+    """Find minimal-elevation, minimal-carve-volume 1..2 px culvert across a basin rim."""
+    H, W = zb.shape
+    h_sp = nd["h_spill"]
+    v_sp = nd["V_exact_spill"]
+    hs = nd["hs"]
+    vs = nd["V"]
+    cand_in = []
+    for rr, cc in zip(rs_b.tolist(), cs_b.tolist()):
+        z0 = float(zb[rr, cc])
+        if z0 >= h_sp - min_drop or z0 < h_protect + 1e-6:
+            continue
+        for dr, dc in NB8:
+            r2, c2 = rr + dr, cc + dc
+            if 0 <= r2 < H and 0 <= c2 < W and basin_tag[r2, c2] != rid:
+                cand_in.append((z0, rr, cc))
+                break
+    if not cand_in:
+        return None
+    cand_in.sort()
+
+    best = None  # (h_new, vc, path, z_out)
+    for z0, r0, c0 in cand_in:
+        if best is not None and z0 > best[0] + 1e-9:
+            break
+        v_saved = max(v_sp - float(np.interp(z0, hs, vs)), 0.0)
+        if v_saved <= 1e-9:
+            continue
+        vc_lim = max_carve_ratio * v_saved
+
+        for dr1, dc1 in NB8:
+            r1, c1 = r0 + dr1, c0 + dc1
+            if not (0 <= r1 < H and 0 <= c1 < W) or basin_tag[r1, c1] == rid or claimed[r1, c1]:
+                continue
+            z1 = float(zb[r1, c1])
+            if z1 < z0:
+                continue
+            vc1 = z1 - z0
+            if vc1 > vc_lim:
+                continue
+            for dr2, dc2 in NB8:
+                r2, c2 = r1 + dr2, c1 + dc2
+                if not (0 <= r2 < H and 0 <= c2 < W) or basin_tag[r2, c2] == rid:
+                    continue
+                z2 = float(zb[r2, c2])
+                if z2 < z0 - 1e-6:
+                    if vc1 >= min_drop and (best is None or (z0, vc1) < (best[0], best[1])):
+                        best = (z0, vc1, ((r1, c1),), z2)
+                elif max_width >= 2 and not claimed[r2, c2]:
+                    vc2 = vc1 + max(0.0, z2 - z0)
+                    if vc2 > vc_lim or max(z1, z2) - z0 < min_drop:
+                        continue
+                    if best is not None and vc2 >= best[1]:
+                        continue
+                    for dr3, dc3 in NB8:
+                        r3, c3 = r2 + dr3, c2 + dc3
+                        if not (0 <= r3 < H and 0 <= c3 < W) or basin_tag[r3, c3] == rid:
+                            continue
+                        z3 = float(zb[r3, c3])
+                        if z3 < z0 - 1e-6 and (best is None or (z0, vc2) < (best[0], best[1])):
+                            best = (z0, vc2, ((r1, c1), (r2, c2)), z3)
+    return best
+
+
+def breach_thin_saddles(
+    z,
+    max_width=2,
+    max_carve_ratio=0.05,
+    min_drop=0.25,
+    min_vol=2.0,
+    min_flat_lake_cells=20,
+    n_passes=3,
+    outlet_mask=None,
+    return_info=False,
+):
+    """Carve 1-px culverts through thin raised embankments while preserving flat lake floors.
+
+    Parameters
+    ----------
+    z : float array (H, W)
+        Raw terrain elevation.
+    max_width : int, default 2
+        Maximum barrier thickness (1 or 2 pixels) to breach across a basin rim.
+    max_carve_ratio : float, default 0.05
+        Maximum ratio ``V_carve / V_saved`` permitted for a breach.
+    min_drop : float, default 0.25
+        Minimum embankment height and head reduction (elevation units).
+    min_vol : float, default 2.0
+        Minimum depression spill volume ``V_exact_spill`` to consider for breaching.
+    min_flat_lake_cells : int, default 20
+        Minimum ``flat_floor_id`` area treated as a protected natural lake floor.
+    n_passes : int, default 3
+        Maximum cascading breach passes.
+    outlet_mask : bool array (H, W), optional
+        Baselevel outlets protected from carving (allowed as breach exit targets).
+    return_info : bool, default False
+        If True, return ``(z_breached, info_dict)``.
+    """
+    H, W = z.shape
+    zb = np.ascontiguousarray(z, dtype=np.float64).copy()
+    if max_width < 1 or n_passes < 1:
+        info = dict(n_breached=0, carved_volume=0.0)
+        return (zb, info) if return_info else zb
+
+    n_breached = 0
+    total_vc = 0.0
+    basin_tag = np.full((H, W), -1, dtype=np.int32)
+    non_carvable = np.zeros((H, W), dtype=bool)
+    non_carvable[0, :] = non_carvable[-1, :] = True
+    non_carvable[:, 0] = non_carvable[:, -1] = True
+    if outlet_mask is not None:
+        non_carvable |= np.asarray(outlet_mask, dtype=bool)
+
+    for _ in range(n_passes):
+        tree = build_depression_tree(zb, outlet_mask=outlet_mask)
+        nodes = tree["nodes"]
+        ff = tree["flat_floor_id"]
+        ff_vals, ff_cnts = np.unique(ff[ff >= 0], return_counts=True)
+        prot_ff = {int(v) for v, c in zip(ff_vals, ff_cnts) if c >= min_flat_lake_cells}
+
+        roots = sorted(
+            [
+                r
+                for r in tree["root_basins"]
+                if (not nodes[r].get("is_surface_lake", False))
+                and nodes[r]["V_exact_spill"] >= min_vol
+                and nodes[r]["depth"] >= 0.01
+            ],
+            key=lambda r: nodes[r]["V_exact_spill"],
+            reverse=True,
+        )
+        claimed = non_carvable.copy()
+        basin_tag.fill(-1)
+        did_any = False
+
+        for rid in roots:
+            nd = nodes[rid]
+            stk = [rid]
+            pxs = []
+            while stk:
+                cur = stk.pop()
+                pxs.extend(nodes[cur]["own_pixels"])
+                stk.extend(nodes[cur]["children"])
+            pxs = np.asarray(pxs, dtype=np.int32)
+            rs_b, cs_b = pxs // W, pxs % W
+            if claimed[rs_b, cs_b].any():
+                continue
+
+            h_protect = -1e300
+            if prot_ff:
+                ff_b = ff[rs_b, cs_b]
+                for fv in np.unique(ff_b[ff_b >= 0]):
+                    if int(fv) in prot_ff:
+                        h_protect = max(h_protect, float(zb[rs_b, cs_b][ff_b == fv][0]))
+            h_sp = nd["h_spill"]
+            if h_sp - max(h_protect, float(zb[rs_b, cs_b].min())) < min_drop:
+                continue
+
+            basin_tag[rs_b, cs_b] = rid
+            best = _find_thin_saddle_breach(
+                zb, basin_tag, claimed, rid, rs_b, cs_b, nd, h_protect, max_width, max_carve_ratio, min_drop
+            )
+            if best is None:
+                continue
+
+            h_new, _vc, path, z_out = best
+            k_len = len(path)
+            z_end = max(z_out, h_new - 0.05)
+            for idx_p, (rp, cp) in enumerate(path):
+                frac = float(idx_p + 1) / float(k_len + 1)
+                z_target = h_new + frac * (z_end - h_new)
+                if zb[rp, cp] > z_target:
+                    total_vc += float(zb[rp, cp] - z_target)
+                    zb[rp, cp] = z_target
+                claimed[rp, cp] = True
+            claimed[rs_b, cs_b] = True
+            n_breached += 1
+            did_any = True
+
+        if not did_any:
+            break
+
+    info = dict(n_breached=n_breached, carved_volume=total_vc)
+    return (zb, info) if return_info else zb
