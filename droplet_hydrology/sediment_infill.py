@@ -11,32 +11,52 @@ Models coupled lake equilibrium + sediment deposition from droplet deaths:
    'hungry water' outflow Q_s_out = (1 - eta_trap) * Q_s_in downstream.
 """
 import numpy as np
-from scipy.optimize import brentq
 
 
 def build_mask_av(z, mask, h_spill):
-    """Extract sorted elevation breakpoints and exact (hs, A, V) inside mask up to h_spill."""
+    """Extract sorted elevation breakpoints and exact (hs, A, V) inside mask up to h_spill.
+
+    Clamps/caps hs cleanly at h_spill so V[-1] matches V_exact even when unique
+    elevations lie within 1e-12 of h_spill.
+    """
     vals = np.sort(z[mask].astype(np.float64))
     if vals.size == 0:
         return np.array([h_spill]), np.array([0.0]), np.array([0.0]), 0.0
     uz, counts = np.unique(vals, return_counts=True)
     cum = np.cumsum(counts).astype(np.float64)
     keep = uz <= h_spill + 1e-12
-    hs = uz[keep]
-    A = cum[keep]
-    if hs.size == 0:
+    if not keep.any():
         # Entire basin already filled >= h_spill
         return np.array([h_spill]), np.array([float(vals.size)]), np.array([0.0]), 0.0
-    if hs[-1] < h_spill - 1e-12:
+    below = uz < h_spill
+    hs = uz[below]
+    A = cum[below]
+    a_spill = float(cum[keep][-1])
+    if hs.size == 0:
+        hs = np.array([h_spill], dtype=np.float64)
+        A = np.array([a_spill], dtype=np.float64)
+    else:
         hs = np.append(hs, h_spill)
-        A = np.append(A, A[-1])
+        A = np.append(A, a_spill)
+    # Exact pixel-step integration: flooded pixel area is constant A[k] over [hs[k], hs[k+1]),
+    # so V[-1] == V_exact identically at h_spill.
     V = np.concatenate([[0.0], np.cumsum(A[:-1] * np.diff(hs))])
     V_exact = float(np.maximum(h_spill - vals, 0.0).sum())
     return hs, A, V, V_exact
 
 
-def solve_basin_water_eq(hs, A, V_exact, h_spill, Q_in, k):
-    """Return (h_eq, A_eq, V_rem, Q_evap, Q_out, regime) for current basin geometry."""
+def solve_basin_water_eq(hs, A, V_exact, h_spill, Q_in, k, V=None):
+    """Return (h_eq, A_eq, v_rem, Q_evap, Q_out, regime) for current basin geometry.
+
+    Note: ``v_rem`` is the equilibrium lake water volume below ``h_eq`` (0.0 for dry or
+    filled_plain, V(h_eq) for eq_lake, and V_exact below h_spill when spilling), whereas
+    ``evolve_single_basin`` returns ``V_rem`` = total remaining basin accommodation
+    volume below ``h_spill`` (``V_ex``).
+
+    Solves ``h_eq = inf{h in [h_floor, h_spill] : k * A_step(h) >= Q_in}`` on the exact
+    discrete pixel-step area curve ``A_step``, consistent with ``V'(h) = A_step(h)`` and
+    ``V[-1] == V_exact`` at ``h_spill``.
+    """
     a_fl, a_sp = float(A[0]), float(A[-1])
     h_fl = float(hs[0])
     if Q_in <= k * a_fl + 1e-12:
@@ -47,15 +67,12 @@ def solve_basin_water_eq(hs, A, V_exact, h_spill, Q_in, k):
         q_out = 0.0
         reg = "dry" if h_fl < h_spill - 1e-9 else "filled_plain"
     elif Q_in <= k * a_sp + 1e-12 and hs.size > 1 and h_sp_gap(h_fl, h_spill):
-        f = lambda h: k * float(np.interp(h, hs, A)) - Q_in
-        if f(hs[0]) >= 0:
-            h_eq = float(hs[0])
-        elif f(hs[-1]) <= 0:
-            h_eq = float(hs[-1])
-        else:
-            h_eq = float(brentq(f, float(hs[0]), float(hs[-1])))
+        idx = int(np.searchsorted(k * A, Q_in, side="left"))
+        h_eq = float(hs[min(idx, hs.size - 1)])
         a_eq = Q_in / max(k, 1e-15)
-        v_rem = float(np.interp(h_eq, hs, np.concatenate([[0.0], np.cumsum(A[:-1] * np.diff(hs))])))
+        if V is None:
+            V = np.concatenate([[0.0], np.cumsum(A[:-1] * np.diff(hs))])
+        v_rem = float(np.interp(h_eq, hs, V))
         q_ev = Q_in
         q_out = 0.0
         reg = "eq_lake"
@@ -85,18 +102,9 @@ def deposit_sediment_step(z, mask, h_eq, h_spill, dV_sed, mode="wetted_uniform")
 
     if mode == "bed_horizontal":
         # Raise lowest pixels horizontally up to z_bed such that sum(clamp(z_bed - z_m, 0, h_spill - z_m)) == dV
-        vals = np.sort(z_m)
-        uz, counts = np.unique(vals, return_counts=True)
-        cum = np.cumsum(counts).astype(np.float64)
-        keep = uz <= h_spill + 1e-12
-        hs = uz[keep]
-        A = cum[keep]
-        if hs.size == 0:
+        hs, _, V_tab, _ = build_mask_av(z, mask, h_spill)
+        if hs.size <= 1 and max_cap <= 1e-12:
             return 0.0
-        if hs[-1] < h_spill - 1e-12:
-            hs = np.append(hs, h_spill)
-            A = np.append(A, A[-1])
-        V_tab = np.concatenate([[0.0], np.cumsum(A[:-1] * np.diff(hs))])
         z_bed = float(np.interp(dV, V_tab, hs))
         z[mask] = np.maximum(z_m, np.minimum(z_bed, h_spill))
         return dV
@@ -148,7 +156,12 @@ def deposit_sediment_step(z, mask, h_eq, h_spill, dV_sed, mode="wetted_uniform")
 
 
 def evolve_single_basin(z0, mask, h_spill, Q_in, S_in, k, dt, T_max, mode="wetted_uniform", c_brune=0.05):
-    """Evolve a single basin under constant water Q_in, sediment S_in, aridity k, tracking hungry water."""
+    """Evolve a single basin under constant water Q_in, sediment S_in, aridity k, tracking hungry water.
+
+    Returns a dict whose ``V_rem`` array is the total remaining basin accommodation volume
+    below ``h_spill`` (``V_ex`` from ``build_mask_av``), whereas ``solve_basin_water_eq``
+    returns ``v_rem`` = lake water volume below ``h_eq`` (which equals ``V_ex`` when spilling).
+    """
     z = z0.copy()
     n_steps = int(round(T_max / dt))
     ts = np.arange(n_steps) * dt
@@ -162,12 +175,12 @@ def evolve_single_basin(z0, mask, h_spill, Q_in, S_in, k, dt, T_max, mode="wette
     tot_bypass = 0.0
 
     for i in range(n_steps):
-        hs, A, _, V_ex = build_mask_av(z, mask, h_spill)
+        hs, A, V, V_ex = build_mask_av(z, mask, h_spill)
         if mode == "infinite_water":
             # Infinite-water baseline ignores aridity k and assumes full spilling lake at h_spill
             h_eq, a_eq, v_rem, q_ev, q_out, reg = h_spill, float(A[-1]), V_ex, 0.0, Q_in, ("filled_plain" if V_ex <= 1e-9 else "spilling")
         else:
-            h_eq, a_eq, v_rem, q_ev, q_out, reg = solve_basin_water_eq(hs, A, V_ex, h_spill, Q_in, k)
+            h_eq, a_eq, v_rem, q_ev, q_out, reg = solve_basin_water_eq(hs, A, V_ex, h_spill, Q_in, k, V=V)
 
         if reg in ("dry", "eq_lake"):
             eta = 1.0

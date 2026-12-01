@@ -1,7 +1,14 @@
 """Test 3: Pass-2 plain bilin(grad) on synthetic droplet-eroded terrain + float real DEMs."""
+import os
+import sys
 import time
 import numpy as np
-from dem_loader import load_dem_suite
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+from droplet_hydrology.dem_loader import load_dem_suite  # noqa: E402
 
 
 def bilin(F, x, y):

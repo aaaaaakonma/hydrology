@@ -1,14 +1,22 @@
 """Test 2: Direct Polyline/DAG Extraction vs MFD/D8 on real DEMs (Jacksboro, Canyon, Floodplain, Fan)."""
+import os
 import sys
 import time
 from collections import deque
 import numpy as np
 from scipy import ndimage as ndi
 
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\droplet_extraction_code__1_")
-import sim  # noqa: E402
+_BENCH = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_BENCH)
+_EXT = os.path.join(_ROOT, "droplet_extraction_code__1_")
+for _p in (_ROOT, _EXT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from droplet_hydrology import sim  # noqa: E402
+sys.modules.setdefault("sim", sim)
 from diag4 import mfd_field  # noqa: E402
-from dem_loader import load_dem_suite  # noqa: E402
+from droplet_hydrology.dem_loader import load_dem_suite  # noqa: E402
 
 NB = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 

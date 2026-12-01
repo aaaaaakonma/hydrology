@@ -1,6 +1,9 @@
-import sys, numpy as np
-sys.path.insert(0, '/home/claude/ext')
-import sim   # bilin only
+import os, sys, numpy as np
+_BENCH = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_BENCH)
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from droplet_hydrology import sim   # bilin only
 
 nb = [(-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1)]
 
@@ -84,4 +87,4 @@ for k, v in err.items(): ax[0].plot(np.rad2deg(phis), np.rad2deg(v), label=k)
 ax[0].set_xlabel('true aspect (deg)'); ax[0].set_ylabel('heading error (deg)'); ax[0].set_title('tilted plane'); ax[0].legend()
 for k, d in drift.items(): ax[1].plot(np.rad2deg(az0), np.rad2deg(d), label=k)
 ax[1].set_xlabel('start azimuth (deg)'); ax[1].set_ylabel('azimuthal drift r=30→110 (deg)'); ax[1].set_title('cone, outward flow'); ax[1].legend()
-plt.tight_layout(); plt.savefig('/mnt/user-data/outputs/bias_test.png', dpi=110)
+plt.tight_layout(); plt.savefig(os.path.join(_BENCH, "bias_test.png"), dpi=110)

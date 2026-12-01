@@ -392,7 +392,12 @@ def compute_hillslope_and_spill_links(z, tree, seed=0, outlet_mask=None):
 
 
 def _eval_single_basin_eq(node, q_in, k, CW=None):
-    """Compute steady-state equilibrium (h_eq, A_eq, Q_evap, Q_out, overtop) for one node."""
+    """Compute steady-state equilibrium (h_eq, A_eq, Q_evap, Q_out, overtop) for one node.
+
+    Solves ``h_eq = inf{h in [h_floor, h_spill] : k * A_step(h) >= q_in}`` on the
+    exact discrete pixel-step area curve ``A_step``, matching ``node['V']`` identically
+    (``V'(h) = A_step(h)``).
+    """
     hs, A = node["hs"], node["A"]
     h_fl, h_sp = node["h_floor"], node["h_spill"]
     a_fl, a_sp = node["A_floor"], node["A_spill"]
@@ -405,13 +410,8 @@ def _eval_single_basin_eq(node, q_in, k, CW=None):
         if hs.size == 1 or abs(h_sp - h_fl) < 1e-12:
             h_eq = h_sp
         else:
-            f = lambda h: k * float(np.interp(h, hs, A)) - q_in
-            if f(hs[0]) >= 0:
-                h_eq = float(hs[0])
-            elif f(hs[-1]) <= 0:
-                h_eq = float(hs[-1])
-            else:
-                h_eq = float(brentq(f, float(hs[0]), float(hs[-1])))
+            idx = int(np.searchsorted(k * A, q_in, side="left"))
+            h_eq = float(hs[min(idx, hs.size - 1)])
         return dict(h_eq=h_eq, A_eq=q_in / max(k, 1e-15), Q_in=q_in, Q_evap=q_in, Q_out=0.0, overtop=False, status="eq_lake")
 
     # Overtopping / spilling above h_sp
@@ -465,6 +465,24 @@ def solve_aridity_equilibrium(tree, routing, k, rain=1.0, CW=None):
     node_state = [None] * n_nodes
     root_state = {}
 
+    def _mark_children_merged(children, parent_nid, h_eq):
+        stack = list(children)
+        while stack:
+            sub = stack.pop()
+            node_state[sub] = dict(
+                node_id=sub,
+                active_mode="merged_under_parent",
+                merged_parent=parent_nid,
+                h_eq=h_eq,
+                Q_in=0.0,
+                Q_evap=0.0,
+                Q_out=0.0,
+                overtop=False,
+                status="merged_under_parent",
+            )
+            if not nodes[sub]["is_leaf"]:
+                stack.extend(nodes[sub]["children"])
+
     def solve_subtree(nid, extra_q=0.0):
         node = nodes[nid]
         q_tot = float(subtree_q[nid]) + float(extra_q)
@@ -482,22 +500,7 @@ def solve_aridity_equilibrium(tree, routing, k, rain=1.0, CW=None):
             st_m["node_id"] = nid
             st_m["active_mode"] = "merged_spilling" if st_m["overtop"] else "merged_closed"
             node_state[nid] = st_m
-            stack = list(children)
-            while stack:
-                sub = stack.pop()
-                node_state[sub] = dict(
-                    node_id=sub,
-                    active_mode="merged_under_parent",
-                    merged_parent=nid,
-                    h_eq=st_m["h_eq"],
-                    Q_in=0.0,
-                    Q_evap=0.0,
-                    Q_out=0.0,
-                    overtop=False,
-                    status="merged_under_parent",
-                )
-                if not nodes[sub]["is_leaf"]:
-                    stack.extend(nodes[sub]["children"])
+            _mark_children_merged(children, nid, st_m["h_eq"])
             return st_m
 
         # Children remain un-merged below node['h_floor'] (h_saddle)
@@ -508,14 +511,14 @@ def solve_aridity_equilibrium(tree, routing, k, rain=1.0, CW=None):
 
         sum_k_asp = sum(k * nodes[cid]["A_spill"] for cid in children)
         if q_tot >= sum_k_asp - 1e-12:
-            for idx_c, cid in enumerate(children):
-                solve_subtree(cid, extra_q=child_extra[idx_c])
+            # Saddle-level equilibrium: children are filled to h_saddle (= node["h_floor"]) and merged under parent.
             st_m = dict(
                 h_eq=node["h_floor"], A_eq=q_tot / max(k, 1e-15), Q_in=q_tot,
                 Q_evap=q_tot, Q_out=0.0, overtop=False, status="saddle_borderline",
                 node_id=nid, active_mode="saddle_borderline",
             )
             node_state[nid] = st_m
+            _mark_children_merged(children, nid, node["h_floor"])
             return st_m
 
         # Identify overtopping vs underfilled children in O(1) per child BEFORE recursing
@@ -648,7 +651,7 @@ def build_death_informed_surface(z, tree, eq, eps=1e-5, outlet_mask=None):
         if st is None:
             return
         mode = st["active_mode"]
-        if mode in ("dry", "eq_lake", "merged_closed"):
+        if mode in ("dry", "eq_lake", "merged_closed", "saddle_borderline"):
             h_eq = st["h_eq"]
             pxs = collect_subtree_pixels(nid)
             if pxs.size > 0:
@@ -668,7 +671,7 @@ def build_death_informed_surface(z, tree, eq, eps=1e-5, outlet_mask=None):
                 c = pxs % W
                 spill_mask_id[r, c] = nid
                 spilling_nodes.append((nid, r, c))
-        elif mode in ("separate", "saddle_borderline"):
+        elif mode == "separate":
             for cid in nodes[nid]["children"]:
                 mark_active(cid)
 
@@ -1263,7 +1266,7 @@ def build_hydrology_snapshot(z, sea_level=None, k=2.5, c_brune=1.0, seed=0, dag_
         basin_h_eq[nid] = st["h_eq"]
         basin_h_spill[nid] = node["h_spill"]
         mode = st["active_mode"]
-        if mode in ("dry", "eq_lake", "merged_closed"):
+        if mode in ("dry", "eq_lake", "merged_closed", "saddle_borderline"):
             basin_eta_trap[nid] = 1.0
             basin_alpha[nid] = 0.0
             basin_pixels[nid] = collect_pixels(nid)

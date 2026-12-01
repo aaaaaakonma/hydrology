@@ -20,13 +20,16 @@ import sys
 import time
 import numpy as np
 
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\droplet_extraction_code__1_")
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\benchmarks")
+_BENCH = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_BENCH)
+for _p in (_ROOT, _BENCH):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-import sim  # noqa: E402
-from dem_loader import load_dem_suite  # noqa: E402
-from depression_tree import build_depression_tree  # noqa: E402
-from death_infill_solver import (  # noqa: E402
+from droplet_hydrology import sim  # noqa: E402
+from droplet_hydrology.dem_loader import load_dem_suite  # noqa: E402
+from droplet_hydrology.depression_tree import build_depression_tree  # noqa: E402
+from droplet_hydrology.death_infill_solver import (  # noqa: E402
     FATE_OUTLET,
     FATE_PLAYA_DRY,
     FATE_LAKE_EQ,
@@ -156,7 +159,7 @@ def check_3_real_dems_and_bernoulli():
     dems = {
         "fan_nv": load_dem_suite()["fan_nv"],
         "jacksboro": load_dem_suite()["jacksboro"],
-        "ot_badlands": np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_badlands_COP30.npy"),
+        "ot_badlands": np.load(os.path.join(_BENCH, "_dem_cache", "ot_badlands_COP30.npy")),
     }
 
     for name, z in dems.items():

@@ -715,10 +715,19 @@ def _eval_eroder_surface(z_eval, z0, sl, k_arid, hydro0_free=None, dag_q_ref=Non
     dz = z_eval - z0
     plugs_1m = int(((dz > 1.0) & hydro0_free).sum()) if hydro0_free is not None else 0
     plugs_05m = int(((dz > 0.5) & hydro0_free).sum()) if hydro0_free is not None else 0
-    if dag_q_ref is not None and (dag_q_ref >= 500.0).any():
-        trunk_m = dag_q_ref >= 500.0
-        trunk_med_dz = float(np.median(dz[trunk_m]))
-        trunk_eroding_pct = float((dz[trunk_m] < 0.0).mean() * 100.0)
+    if dag_q_ref is not None:
+        trunk_m = (dag_q_ref >= 500.0) & (~om0)
+        if hydro0_free is not None:
+            trunk_m = trunk_m & hydro0_free
+        trunk_m[0, :] = False
+        trunk_m[-1, :] = False
+        trunk_m[:, 0] = False
+        trunk_m[:, -1] = False
+        if trunk_m.any():
+            trunk_med_dz = float(np.median(dz[trunk_m]))
+            trunk_eroding_pct = float((dz[trunk_m] < 0.0).mean() * 100.0)
+        else:
+            trunk_med_dz, trunk_eroding_pct = np.nan, np.nan
     else:
         trunk_med_dz, trunk_eroding_pct = np.nan, np.nan
 
@@ -765,7 +774,13 @@ def run_section_eroder(quick=False):
         n_part = n_ep * b_ep * b_sz
 
         hydro0 = build_hydrology_snapshot(z0, sea_level=sl, k=2.5, seed=0)
-        free_land0 = (z0 > sl) & (hydro0["sink_basin"] < 0) & (hydro0["spill_mask_id"] < 0)
+        H0, W0 = z0.shape
+        not_border0 = np.ones((H0, W0), dtype=bool)
+        not_border0[0, :] = False
+        not_border0[-1, :] = False
+        not_border0[:, 0] = False
+        not_border0[:, -1] = False
+        free_land0 = (z0 > sl) & not_border0 & (hydro0["sink_basin"] < 0) & (hydro0["spill_mask_id"] < 0)
 
         t0 = time.perf_counter()
         res_h = run_eroder(

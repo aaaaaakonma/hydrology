@@ -2,7 +2,7 @@
 
 Synthesis of [2026_siggraph_geomorphological_transport.pdf](2026_siggraph_geomorphological_transport.pdf), `geotransport/` (`97e89350`), and `soillib/` (`9b9e0871`), grounded against our current solver state in [FUTURE_WORK.md](FUTURE_WORK.md) and [BLOCKERS.md](BLOCKERS.md).
 
-Provenance follows [GEMINI.md](../GEMINI.md): claims from the paper/code are cited directly; grafts 1–5 in §3 have since been **implemented and verified** in the main eroder ([hybrid_eroder.py](../droplet_hydrology/hybrid_eroder.py); see [HYBRID-RESULT.md](HYBRID-RESULT.md)), while [coupled_eroder.py](../droplet_hydrology/coupled_eroder.py) is retained as the legacy fixed-step baseline.
+Provenance follows [GEMINI.md](../GEMINI.md): claims from the paper/code are cited directly; grafts 1–5 in §3 have since been **implemented and verified** in the main eroder ([hybrid_eroder.py](../droplet_hydrology/hybrid_eroder.py); see [HYBRID-RESULT.md](HYBRID-RESULT.md)), while `coupled_eroder.py` was superseded and removed (not retained in `droplet_hydrology/`).
 
 ---
 

@@ -11,17 +11,23 @@ E. Test 4 well-posed cascade attenuation check: B3 outflow peak with vs without 
    true B3 attenuation ratio Q3_max / max(Q12 + q_in3_local), and test of the "B3 filled first" mechanism.
 F. Test 7 trajectory-trace diagnostic on ot_meander hybrid(gate2) capped droplets to observe limit cycles and age resets.
 """
+import os
 import sys
 import time
 from collections import deque
 import numpy as np
 
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\droplet_extraction_code__1_")
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\benchmarks")
+_BENCH = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_BENCH)
+_EXT = os.path.join(_ROOT, "droplet_extraction_code__1_")
+for _p in (_ROOT, _BENCH, _EXT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-import sim  # noqa: E402
+from droplet_hydrology import sim  # noqa: E402
+sys.modules.setdefault("sim", sim)
 from diag4 import mfd_field  # noqa: E402
-from dem_loader import load_dem_suite  # noqa: E402
+from droplet_hydrology.dem_loader import load_dem_suite  # noqa: E402
 from test1_analytic_shootout import accumulate_grid, upsample_bilinear, trace_streamlines  # noqa: E402
 from test2_dag_extractor import d8_and_mfd, run_dag_extraction  # noqa: E402
 from test3_eroded_terrain import make_droplet_eroded_terrain  # noqa: E402
@@ -36,8 +42,8 @@ def check_a_unconfounded_2x2():
     dems = {
         "eroded_128": z_er,
         "jacksboro": load_dem_suite()["jacksboro"],
-        "ot_badlands": np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_badlands_COP30.npy"),
-        "ot_meander": np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_meander_COP30.npy"),
+        "ot_badlands": np.load(os.path.join(_BENCH, "_dem_cache", "ot_badlands_COP30.npy")),
+        "ot_meander": np.load(os.path.join(_BENCH, "_dem_cache", "ot_meander_COP30.npy")),
     }
 
     for dname, z in dems.items():
@@ -355,7 +361,7 @@ def run_ot_meander_dag_variant(zf, mode="baseline", S=4, dot_thresh=0.7, maxstep
 
 def check_c_ot_meander_dag_fallbacks():
     print("\n=== CHECK C: ot_meander DAG FALLBACKS & PER-DROPLET CONTROL ===")
-    z = np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_meander_COP30.npy")
+    z = np.load(os.path.join(_BENCH, "_dem_cache", "ot_meander_COP30.npy"))
     zf = sim.priority_flood_eps(z, eps=1e-3)
     H, W = zf.shape
 
@@ -412,8 +418,8 @@ def check_c_ot_meander_dag_fallbacks():
 def check_d_dag_sensitivity():
     print("\n=== CHECK D: DAG MERGE SENSITIVITY (S and dot_thresh ACROSS DEMS) ===")
     dems = load_dem_suite()
-    dems["ot_badlands"] = np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_badlands_COP30.npy")
-    dems["ot_canyon"] = np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_canyon_COP30.npy")
+    dems["ot_badlands"] = np.load(os.path.join(_BENCH, "_dem_cache", "ot_badlands_COP30.npy"))
+    dems["ot_canyon"] = np.load(os.path.join(_BENCH, "_dem_cache", "ot_canyon_COP30.npy"))
 
     for name in ("jacksboro", "canyon_az", "meander_ms", "fan_nv", "ot_badlands", "ot_canyon"):
         zf = sim.priority_flood_eps(dems[name], eps=1e-3)
@@ -497,7 +503,7 @@ def check_e_test4_attenuation():
 
 def check_f_test7_limit_cycles():
     print("\n=== CHECK F: TEST 7 ot_meander HYBRID(gate2) TRAJECTORY TRACE DIAGNOSTIC ===")
-    z = np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_meander_COP30.npy")
+    z = np.load(os.path.join(_BENCH, "_dem_cache", "ot_meander_COP30.npy"))
     zf = sim.priority_flood_eps(z, eps=1e-3)
     H, W = zf.shape
     vx, vy, _ = hybrid_field(zf, gate="gate2")

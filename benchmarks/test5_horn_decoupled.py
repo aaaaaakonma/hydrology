@@ -9,14 +9,22 @@ Pre-registered hypotheses:
    outlet / < 70% D8 agreement) because linear stencils mix +10m channel walls with 1e-3
    pit-fill ramps instead of ignoring uphill neighbors like mfd_field.
 """
+import os
 import sys
 import time
 import numpy as np
 
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\droplet_extraction_code__1_")
-import sim  # noqa: E402
+_BENCH = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_BENCH)
+_EXT = os.path.join(_ROOT, "droplet_extraction_code__1_")
+for _p in (_ROOT, _BENCH, _EXT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from droplet_hydrology import sim  # noqa: E402
+sys.modules.setdefault("sim", sim)
 from diag4 import mfd_field  # noqa: E402
-from dem_loader import load_jacksboro  # noqa: E402
+from droplet_hydrology.dem_loader import load_jacksboro  # noqa: E402
 from test2_dag_extractor import d8_and_mfd  # noqa: E402
 
 NB = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
@@ -178,8 +186,8 @@ def test_real_filled_dems():
     print("\n=== 3. PIT-FILLED REAL DEMS (maxsteps=4000, edge-cell exit) ===")
     dems = {
         "jacksboro": load_jacksboro(),
-        "ot_badlands": np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_badlands_COP30.npy"),
-        "ot_meander": np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_meander_COP30.npy"),
+        "ot_badlands": np.load(os.path.join(_BENCH, "_dem_cache", "ot_badlands_COP30.npy")),
+        "ot_meander": np.load(os.path.join(_BENCH, "_dem_cache", "ot_meander_COP30.npy")),
     }
     for dname, z in dems.items():
         zf = sim.priority_flood_eps(z, eps=1e-3)

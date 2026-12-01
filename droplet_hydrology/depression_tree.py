@@ -96,7 +96,13 @@ def _classify_flats(z, outlet_mask=None):
 
 
 def _build_node_curves(node, nodes):
-    """Build monotonic (hs, A, V) tables and exact spill volume for a closed basin node."""
+    """Build monotonic (hs, A, V) tables and exact spill volume for a closed basin node.
+
+    Both ``A(h)`` and ``V(h)`` follow the exact right-continuous pixel-step column
+    geometry: flooded area is constant ``A[k]`` over ``[hs[k], hs[k+1])``, so
+    ``V(h) = int_{h_floor}^{h} A_step(u) du`` and ``V(h_spill) == V_exact_spill``
+    identically.
+    """
     # Gather pixel elevations owned directly by this node
     z_own = np.asarray(node["own_z"], dtype=np.float64)
     z_own.sort()
@@ -147,10 +153,7 @@ def _build_node_curves(node, nodes):
     if hs.size == 1:
         V = np.array([base_V], dtype=np.float64)
     else:
-        # Exact step integral: between hs[k] and hs[k+1], occupied area is A[k]
-        #Wait: piecewise-linear A gives trapezoidal V; step-area gives exact pixel sum!
-        # Use exact pixel-step V at breakpoints so V(h_spill) == V_exact_spill identically,
-        # while A(h) remains piecewise-linear/monotone for continuous brentq root finding.
+        # Exact step-function integral: V'(h) = A[k] on [hs[k], hs[k+1]), matching V_exact_spill.
         V = np.concatenate([[base_V], base_V + np.cumsum(A[:-1] * np.diff(hs))])
 
     node["hs"] = hs
@@ -217,7 +220,7 @@ def _detect_surface_lakes(
                     if z[rr, cc] == z0 and tmask[rr, cc] and not vis[rr, cc]:
                         vis[rr, cc] = True
                         q.append((rr, cc))
-                    elif z[rr, cc] < z0 or is_b:
+                    elif z[rr, cc] < z0 or (is_b and z[rr, cc] <= z0):
                         n_low += 1
                         if z[rr, cc] < best_out_z:
                             best_out_z = float(z[rr, cc])

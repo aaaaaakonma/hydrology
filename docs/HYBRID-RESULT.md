@@ -1,6 +1,6 @@
 # McDonald & Cordonnier (2026) Graft — Audit, Fixes & Pre-Registered Benchmarks
 
-**Status:** `hybrid_eroder.py` is now the **main eroder** of `droplet_hydrology` (exported as `droplet_hydrology.run_eroder` and `run_hybrid_eroder`); `coupled_eroder.py` is retained as the legacy fixed-step baseline.
+**Status:** `hybrid_eroder.py` is now the **main eroder** of `droplet_hydrology` (exported as `droplet_hydrology.run_eroder` and `run_hybrid_eroder`); `coupled_eroder.py` was superseded and removed (not retained in `droplet_hydrology/`).
 
 **Provenance:** Every number below is `[RUN]` — directly observed from executed scripts in this repository (Python 3.13 via `py`), with exact scope, parameters, and caveats preserved per [GEMINI.md](../GEMINI.md) and [PREREGISTRATION_MCDONALD2026.md](PREREGISTRATION_MCDONALD2026.md).
 

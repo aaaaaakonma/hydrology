@@ -341,7 +341,7 @@ def compute_q_grid_b1(
                 if exited_lake.any():
                     w[fi[exited_lake]] *= spill_node_alpha[sp_old[exited_lake]]
 
-                flux_norm = np.maximum(np.abs(hx[fi]) + np.abs(hy[fi]), 1e-6)
+                flux_norm = np.maximum(np.abs(hx[fi]) + np.abs(hy[fi]), 1.0)
                 np.add.at(Q_flat, c_new[fi], w[fi] / flux_norm)
 
                 last_cell[fi] = c_new[fi]

@@ -17,12 +17,15 @@ import time
 import numpy as np
 from scipy.integrate import solve_ivp
 
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\droplet_extraction_code__1_")
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\benchmarks")
+_BENCH = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_BENCH)
+for _p in (_ROOT, _BENCH):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from dem_loader import load_dem_suite  # noqa: E402
-from depression_tree import build_depression_tree  # noqa: E402
-from death_infill_solver import compute_hillslope_and_spill_links, solve_aridity_equilibrium  # noqa: E402
+from droplet_hydrology.dem_loader import load_dem_suite  # noqa: E402
+from droplet_hydrology.depression_tree import build_depression_tree  # noqa: E402
+from droplet_hydrology.death_infill_solver import compute_hillslope_and_spill_links, solve_aridity_equilibrium  # noqa: E402
 from test4_bowl_cascade import make_cascade_terrain  # noqa: E402
 
 
@@ -200,7 +203,7 @@ def simulate_tree_storm(tree, routing, k, m_storm, D, dt=0.01, CW=0.0):
 
 def check_1_ot_badlands_storm():
     print("=== CHECK 1: ot_badlands (k=5.0) — PHYSICAL STORM OVERFLOW vs STEADY CLIFF ===")
-    z = np.load(r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache\ot_badlands_COP30.npy")
+    z = np.load(os.path.join(_BENCH, "_dem_cache", "ot_badlands_COP30.npy"))
     N_tot = z.size
     tree = build_depression_tree(z)
     routing = compute_hillslope_and_spill_links(z, tree, seed=0)

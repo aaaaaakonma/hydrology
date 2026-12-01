@@ -76,52 +76,71 @@ def _splat_bilinear(arr, x, y, val, mask=None):
     return float(applied.sum()), applied
 
 
-def _deposit_lake_pool(z, hydro, basin_sed_pool, delta_deposits):
+def _deposit_lake_pool(z, hydro, basin_sed_pool, delta_deposits, return_details=False):
     """Deposit trapped lake sediment horizontally from basin floor up (capped at h_spill)."""
     z_flat = z.ravel()
     total_deposited = 0.0
     total_overflow = 0.0
+    overflow_by_nid = {}
+    full_nids = set()
 
     pool = dict(basin_sed_pool)
     for (nid, _r_e, _c_e), amt in delta_deposits.items():
-        if amt > 1e-12:
+        if amt > 0.0:
             pool[nid] = pool.get(nid, 0.0) + amt
 
     for nid, vol in pool.items():
-        if vol <= 1e-12:
+        if vol <= 0.0:
             continue
         pxs = hydro["basin_pixels"][nid]
         if pxs is None or pxs.size == 0:
             total_overflow += vol
+            overflow_by_nid[nid] = overflow_by_nid.get(nid, 0.0) + vol
+            full_nids.add(nid)
             continue
         h_sp = hydro["basin_h_spill"][nid]
         vals = z_flat[pxs]
         cap = float(np.maximum(h_sp - vals, 0.0).sum())
-        if cap <= 1e-12:
+        if cap <= 1e-14:
             total_overflow += vol
+            overflow_by_nid[nid] = overflow_by_nid.get(nid, 0.0) + vol
+            full_nids.add(nid)
             continue
         dep = min(vol, cap)
-        if dep >= cap - 1e-12:
-            z_flat[pxs] = np.maximum(vals, h_sp)
+        if dep >= cap - 1e-14:
+            new_vals = np.maximum(vals, h_sp)
+            actual_dep = float((new_vals - vals).sum())
+            z_flat[pxs] = new_vals
+            full_nids.add(nid)
         else:
             svals = np.sort(vals)
             uz, counts = np.unique(svals, return_counts=True)
             cum = np.cumsum(counts).astype(np.float64)
-            keep = uz <= h_sp + 1e-12
+            keep = uz < h_sp
             hs = uz[keep]
             A = cum[keep]
             if hs.size == 0:
                 total_overflow += vol
+                overflow_by_nid[nid] = overflow_by_nid.get(nid, 0.0) + vol
+                full_nids.add(nid)
                 continue
-            if hs[-1] < h_sp - 1e-12:
-                hs = np.append(hs, h_sp)
-                A = np.append(A, A[-1])
+            hs = np.append(hs, h_sp)
+            A = np.append(A, A[-1])
             V_tab = np.concatenate([[0.0], np.cumsum(A[:-1] * np.diff(hs))])
             z_bed = float(np.interp(dep, V_tab, hs))
-            z_flat[pxs] = np.maximum(vals, np.minimum(z_bed, h_sp))
-        total_deposited += dep
-        total_overflow += max(vol - dep, 0.0)
+            new_vals = np.maximum(vals, np.minimum(z_bed, h_sp))
+            actual_dep = float((new_vals - vals).sum())
+            z_flat[pxs] = new_vals
+            if actual_dep >= cap - 1e-12:
+                full_nids.add(nid)
+        total_deposited += actual_dep
+        ov = max(vol - dep, 0.0)
+        total_overflow += ov
+        if ov > 0.0:
+            overflow_by_nid[nid] = overflow_by_nid.get(nid, 0.0) + ov
 
+    if return_details:
+        return total_deposited, total_overflow, overflow_by_nid, full_nids
     return total_deposited, total_overflow
 
 
@@ -357,8 +376,8 @@ def solve_quasi_static_transport(
                 nid_s = sp_cur[si]
                 if apply_lake_atten:
                     att[si] *= spill_node_alpha[nid_s]
-                px[si] = np.clip(basin_spill_xy[nid_s, 0], 0.5, W - 1.5)
-                py[si] = np.clip(basin_spill_xy[nid_s, 1], 0.5, H - 1.5)
+                px[si] = np.clip(basin_spill_xy[nid_s, 0], 0.0, W - 1.0)
+                py[si] = np.clip(basin_spill_xy[nid_s, 1], 0.0, H - 1.0)
                 last_sp[si] = nid_s
                 rs = np.clip(np.floor(py[si] + 0.5).astype(np.int64), 0, H - 1)
                 cs = np.clip(np.floor(px[si] + 0.5).astype(np.int64), 0, W - 1)
@@ -634,7 +653,13 @@ def run_hybrid_eroder(
     seed=42,
     verbose=True,
 ):
-    """Run hybrid McDonald momentum-coupled + lake-coupled particle eroder (exact mass closure)."""
+    """Run hybrid McDonald momentum-coupled + lake-coupled particle eroder (exact mass closure).
+
+    Spilling lakes trap Brune residence-time fraction ``eta_trap`` of incoming sediment
+    and release ``(1 - eta_trap)`` hungry water across the spillway outlet (consistent
+    with ``sediment_infill.py``), while ``solve_quasi_static_transport`` applies water
+    evaporation attenuation ``alpha = Q_out / Q_in`` to ``v_f, h_f, q_f``.
+    """
     t_start = time.time()
     z = np.array(z0, dtype=np.float64, copy=True)
     H, W = z.shape
@@ -657,6 +682,7 @@ def run_hybrid_eroder(
     total_lake_dep = 0.0
     total_coast_dep = 0.0
     total_sed_exited = 0.0
+    total_sed_unplaced = 0.0
     history = []
 
     for epoch in range(n_epochs):
@@ -719,10 +745,56 @@ def run_hybrid_eroder(
         ep_dep_lake = 0.0
         ep_dep_coast = 0.0
         ep_exit_sed = 0.0
+        ep_unplaced = 0.0
+        basin_full = np.zeros(hydro["basin_h_spill"].size, dtype=bool)
+        need_hydro_refresh = False
+        mid_hydro_rebuilds = 0
+
+        def _refresh_hydro(seed_off):
+            nonlocal hydro, outlet_mask, sink_basin, spill_mask_id, vx_eff, vy_eff, d8x_eff, d8y_eff
+            nonlocal land_mask, erodible_mask, land_rc, basin_full
+            hydro = build_hydrology_snapshot(z, sea_level=sea_level, k=k, c_brune=c_brune, seed=seed_off)
+            outlet_mask = hydro["outlet_mask"]
+            sink_basin = hydro["sink_basin"]
+            spill_mask_id = hydro["spill_mask_id"]
+            vx_eff, vy_eff = hydro["vx_eff"], hydro["vy_eff"]
+            d8x_eff, d8y_eff = hydro["d8x_eff"], hydro["d8y_eff"]
+            land_mask = ~outlet_mask if outlet_mask is not None else np.ones((H, W), dtype=bool)
+            erodible_mask = land_mask.copy()
+            erodible_mask[0, :] = erodible_mask[-1, :] = False
+            erodible_mask[:, 0] = erodible_mask[:, -1] = False
+            land_rc = np.argwhere(erodible_mask)
+            basin_full = np.zeros(hydro["basin_h_spill"].size, dtype=bool)
 
         for b_idx in range(batches_per_epoch):
-            # Re-solve hydrodynamics mid-epoch so velocity adapts to carved channels
-            if b_idx > 0 and (b_idx % 4 == 0):
+            if land_rc.shape[0] == 0:
+                break
+            # Rebuild hydrology mid-epoch if a multi-cell lake filled, and refresh hydrodynamics every 4 batches
+            if need_hydro_refresh and mid_hydro_rebuilds < 2:
+                _refresh_hydro(seed + 1000 * epoch + b_idx)
+                need_hydro_refresh = False
+                mid_hydro_rebuilds += 1
+                v_f, h_f, q_new = update_hydrodynamics_step(
+                    z,
+                    hydro,
+                    v_f,
+                    h_f,
+                    cell_spacing=dx_m,
+                    rain_phys=rain_phys,
+                    evap_rate=0.0,
+                    gravity=gravity,
+                    friction_factor=friction_factor,
+                    viscosity=viscosity,
+                    rho_w=rho_w,
+                    ema_beta=ema_beta,
+                    sample_ratio=hydro_sample_ratio,
+                    seed=seed + 100 * epoch + b_idx,
+                    return_q=True,
+                )
+                q_f = ema_beta * q_new + (1.0 - ema_beta) * q_f
+                Q_pow, Q_er, tau_scale, _ = _compute_erosion_fields(tau_ref_in=tau_ref)
+            elif b_idx > 0 and (b_idx % 4 == 0):
+                need_hydro_refresh = False
                 v_f, h_f, q_new = update_hydrodynamics_step(
                     z,
                     hydro,
@@ -767,6 +839,138 @@ def run_hybrid_eroder(
             basin_sed_pool = {}
             delta_deposits = {}
 
+            def _is_domain_exit_cell(rr_arr, cc_arr):
+                out_m = (rr_arr <= 0) | (rr_arr >= H - 1) | (cc_arr <= 0) | (cc_arr >= W - 1)
+                if outlet_mask is not None:
+                    out_m |= outlet_mask[rr_arr, cc_arr]
+                return out_m
+
+            def _exit_domain_particles(p_indices, rr_arr, cc_arr):
+                nonlocal ep_dep_coast, ep_exit_sed
+                if p_indices.size == 0:
+                    return
+                if sea_level is not None and outlet_mask is not None:
+                    for p_k, rr_k, cc_k in zip(p_indices.tolist(), rr_arr.tolist(), cc_arr.tolist()):
+                        s_val = sed[p_k]
+                        if s_val > 0.0:
+                            hr = max(sea_level - z[rr_k, cc_k], 0.0)
+                            d_c = min(s_val, hr)
+                            if d_c > 0.0:
+                                z[rr_k, cc_k] += d_c
+                                ep_dep_coast += d_c
+                                s_val -= d_c
+                            ep_exit_sed += s_val
+                            sed[p_k] = 0.0
+                else:
+                    ep_exit_sed += float(sed[p_indices].sum())
+                    sed[p_indices] = 0.0
+                alive[p_indices] = False
+
+            def _deposit_pit_fill_neighborhood(r0, c0, amt):
+                """Distribute local sediment horizontally from lowest erodible cells up (prevents 2x2 spikes)."""
+                nonlocal ep_dep_hill, ep_unplaced
+                if amt <= 0.0:
+                    return
+                if land_rc.shape[0] == 0:
+                    ep_unplaced += amt
+                    return
+                pr = np.empty(0, dtype=np.int64)
+                pc = np.empty(0, dtype=np.int64)
+                for rad in (3, 7, 15):
+                    ra, rb = max(1, r0 - rad), min(H - 1, r0 + rad + 1)
+                    ca, cb = max(1, c0 - rad), min(W - 1, c0 + rad + 1)
+                    sub_r, sub_c = np.nonzero(erodible_mask[ra:rb, ca:cb])
+                    if sub_r.size > 0:
+                        pr = sub_r + ra
+                        pc = sub_c + ca
+                        break
+                if pr.size == 0:
+                    d2 = (land_rc[:, 0] - r0) ** 2 + (land_rc[:, 1] - c0) ** 2
+                    nr, nc = land_rc[int(np.argmin(d2))]
+                    pr = np.array([nr], dtype=np.int64)
+                    pc = np.array([nc], dtype=np.int64)
+
+                vals = z[pr, pc]
+                h_rim = float(vals.max())
+                cap_rim = float(np.maximum(h_rim - vals, 0.0).sum())
+                if amt <= cap_rim and cap_rim > 1e-14:
+                    svals = np.sort(vals)
+                    uz, counts = np.unique(svals, return_counts=True)
+                    cum = np.cumsum(counts).astype(np.float64)
+                    below = uz < h_rim
+                    hs = uz[below]
+                    A_p = cum[below]
+                    a_top = float(cum[-1])
+                    hs = np.append(hs, h_rim) if hs.size else np.array([h_rim], dtype=np.float64)
+                    A_p = np.append(A_p, a_top) if A_p.size else np.array([a_top], dtype=np.float64)
+                    V_tab = np.concatenate([[0.0], np.cumsum(A_p[:-1] * np.diff(hs))])
+                    z_bed = float(np.interp(amt, V_tab, hs))
+                    new_vals = np.maximum(vals, np.minimum(z_bed, h_rim))
+                    actual = float((new_vals - vals).sum())
+                    z[pr, pc] = new_vals
+                    rem_amt = amt - actual
+                    if rem_amt > 0.0:
+                        z[pr, pc] += rem_amt / float(pr.size)
+                else:
+                    # Fill up to local rim, then spread excess uniformly across the neighborhood
+                    z[pr, pc] = h_rim + (amt - cap_rim) / float(pr.size)
+                ep_dep_hill += amt
+
+            def _find_unfilled_basin(nid_start):
+                nodes = hydro["tree"]["nodes"]
+                cur = int(nid_start)
+                while cur >= 0:
+                    if cur < basin_full.size and (not basin_full[cur]) and hydro["basin_pixels"][cur] is not None:
+                        return cur
+                    cur = int(nodes[cur]["parent"])
+                return -1
+
+            def _deposit_stalled_particles(p_indices):
+                if p_indices.size == 0:
+                    return
+                alive[p_indices] = False
+                has_sed = sed[p_indices] > 0.0
+                if not has_sed.any():
+                    return
+                pi = p_indices[has_sed]
+                ri_p = np.clip(np.floor(py[pi] + 0.5).astype(np.int64), 0, H - 1)
+                ci_p = np.clip(np.floor(px[pi] + 0.5).astype(np.int64), 0, W - 1)
+
+                out_p = _is_domain_exit_cell(ri_p, ci_p)
+                if out_p.any():
+                    _exit_domain_particles(pi[out_p], ri_p[out_p], ci_p[out_p])
+
+                rem = pi[~out_p]
+                if rem.size == 0:
+                    return
+                ri_r = ri_p[~out_p]
+                ci_r = ci_p[~out_p]
+
+                cell_sums = {}
+                for p_k, rr_k, cc_k in zip(rem.tolist(), ri_r.tolist(), ci_r.tolist()):
+                    s_val = float(sed[p_k])
+                    sed[p_k] = 0.0
+                    if s_val <= 0.0:
+                        continue
+                    nid_hit = -1
+                    if hydro["basin_h_spill"].size > 0:
+                        snk_r = int(sink_basin[rr_k, cc_k])
+                        sp_r = int(spill_mask_id[rr_k, cc_k])
+                        cand = snk_r if snk_r >= 0 else sp_r
+                        if cand >= 0:
+                            anc = _find_unfilled_basin(cand)
+                            if anc >= 0 and z[rr_k, cc_k] <= hydro["basin_h_spill"][anc] + 1e-6:
+                                nid_hit = anc
+                    if nid_hit >= 0:
+                        key = (nid_hit, rr_k, cc_k)
+                        delta_deposits[key] = delta_deposits.get(key, 0.0) + s_val
+                    else:
+                        ckey = (rr_k, cc_k)
+                        cell_sums[ckey] = cell_sums.get(ckey, 0.0) + s_val
+
+                for (rr_k, cc_k), amt in cell_sums.items():
+                    _deposit_pit_fill_neighborhood(rr_k, cc_k, amt)
+
             for _step in range(max_particle_steps):
                 if not alive.any():
                     break
@@ -777,27 +981,9 @@ def run_hybrid_eroder(
                 ci = np.clip(np.floor(px_i + 0.5).astype(np.int64), 0, W - 1)
 
                 # 1. Ocean / border exit
-                is_out = (ri <= 0) | (ri >= H - 1) | (ci <= 0) | (ci >= W - 1)
-                if outlet_mask is not None:
-                    is_out |= outlet_mask[ri, ci]
+                is_out = _is_domain_exit_cell(ri, ci)
                 if is_out.any():
-                    oi = idx[is_out]
-                    if sea_level is not None and outlet_mask is not None:
-                        for p_k, rr_k, cc_k in zip(oi.tolist(), ri[is_out].tolist(), ci[is_out].tolist()):
-                            s_val = sed[p_k]
-                            if s_val > 1e-12:
-                                hr = max(sea_level - z[rr_k, cc_k], 0.0)
-                                d_c = min(s_val, hr)
-                                if d_c > 0.0:
-                                    z[rr_k, cc_k] += d_c
-                                    ep_dep_coast += d_c
-                                    s_val -= d_c
-                                ep_exit_sed += s_val
-                                sed[p_k] = 0.0
-                    else:
-                        ep_exit_sed += float(sed[oi].sum())
-                        sed[oi] = 0.0
-                    alive[oi] = False
+                    _exit_domain_particles(idx[is_out], ri[is_out], ci[is_out])
 
                 idx = np.flatnonzero(alive)
                 if idx.size == 0:
@@ -806,19 +992,64 @@ def run_hybrid_eroder(
                 ri = np.clip(np.floor(py_i + 0.5).astype(np.int64), 0, H - 1)
                 ci = np.clip(np.floor(px_i + 0.5).astype(np.int64), 0, W - 1)
 
-                # 2. Terminal / closed lake entry
-                if hydro["basin_h_eq"].size > 0:
+                # 2. Terminal / closed lake entry (trap up to h_spill; fallback to spill outlet if filled)
+                if hydro["basin_h_spill"].size > 0:
                     snk_id = sink_basin[ri, ci]
-                    in_term = (snk_id >= 0) & (z[ri, ci] <= hydro["basin_h_eq"][np.maximum(snk_id, 0)] + 1e-6)
-                    if in_term.any():
-                        ti = idx[in_term]
-                        for p_k, nid_k, rr_k, cc_k in zip(ti.tolist(), snk_id[in_term].tolist(), ri[in_term].tolist(), ci[in_term].tolist()):
-                            s_val = sed[p_k]
-                            if s_val > 1e-12:
-                                key = (nid_k, rr_k, cc_k)
-                                delta_deposits[key] = delta_deposits.get(key, 0.0) + s_val
-                                sed[p_k] = 0.0
-                        alive[ti] = False
+                    has_snk = snk_id >= 0
+                    if has_snk.any():
+                        nid_s = snk_id[has_snk]
+                        can_trap = (~basin_full[nid_s]) & (
+                            z[ri[has_snk], ci[has_snk]] <= hydro["basin_h_spill"][nid_s] + 1e-6
+                        )
+                        if can_trap.any():
+                            ti = idx[has_snk][can_trap]
+                            for p_k, nid_k, rr_k, cc_k in zip(
+                                ti.tolist(),
+                                nid_s[can_trap].tolist(),
+                                ri[has_snk][can_trap].tolist(),
+                                ci[has_snk][can_trap].tolist(),
+                            ):
+                                s_val = sed[p_k]
+                                if s_val > 0.0:
+                                    key = (nid_k, rr_k, cc_k)
+                                    delta_deposits[key] = delta_deposits.get(key, 0.0) + s_val
+                                    sed[p_k] = 0.0
+                            alive[ti] = False
+
+                        filled_mask = ~can_trap
+                        if filled_mask.any():
+                            fi = idx[has_snk][filled_mask]
+                            nodes = hydro["tree"]["nodes"]
+                            exit_p, exit_r, exit_c = [], [], []
+                            for p_k, nid_k in zip(fi.tolist(), nid_s[filled_mask].tolist()):
+                                if nid_k == last_sp_nid[p_k]:
+                                    continue
+                                node = nodes[nid_k]
+                                sp_rc = node["spill_out_rc"] if node["spill_out_rc"] is not None else node["spill_rc"]
+                                if sp_rc is None:
+                                    continue
+                                sr, sc = sp_rc
+                                px[p_k] = np.clip(float(sc), 0.0, W - 1.0)
+                                py[p_k] = np.clip(float(sr), 0.0, H - 1.0)
+                                last_sp_nid[p_k] = nid_k
+                                hist[p_k] = -1
+                                hist[p_k, 0] = subcell(px[p_k], py[p_k])
+                                hist_ptr[p_k] = 1
+                                rs_k = int(np.clip(np.floor(py[p_k] + 0.5), 0, H - 1))
+                                cs_k = int(np.clip(np.floor(px[p_k] + 0.5), 0, W - 1))
+                                is_b = (rs_k <= 0) or (rs_k >= H - 1) or (cs_k <= 0) or (cs_k >= W - 1)
+                                if outlet_mask is not None:
+                                    is_b = is_b or bool(outlet_mask[rs_k, cs_k])
+                                if is_b:
+                                    exit_p.append(p_k)
+                                    exit_r.append(rs_k)
+                                    exit_c.append(cs_k)
+                            if exit_p:
+                                _exit_domain_particles(
+                                    np.asarray(exit_p, dtype=np.int64),
+                                    np.asarray(exit_r, dtype=np.int64),
+                                    np.asarray(exit_c, dtype=np.int64),
+                                )
 
                         idx = np.flatnonzero(alive)
                         if idx.size == 0:
@@ -827,32 +1058,50 @@ def run_hybrid_eroder(
                         ri = np.clip(np.floor(py_i + 0.5).astype(np.int64), 0, H - 1)
                         ci = np.clip(np.floor(px_i + 0.5).astype(np.int64), 0, W - 1)
 
-                # 3. Spilling lake entry (Brune trap + evap death + hungry-water spillway exit)
+                # 3. Spilling lake entry (Brune trap + hungry-water spillway exit)
                 if hydro["basin_h_spill"].size > 0:
                     sp_id = spill_mask_id[ri, ci]
                     in_sp = (sp_id >= 0) & (sp_id != last_sp_nid[idx]) & (z[ri, ci] <= hydro["basin_h_spill"][np.maximum(sp_id, 0)] + 1e-6)
                     if in_sp.any():
                         si = idx[in_sp]
-                        r_surv = rng.random(si.size)
-                        for pos_s, (p_k, nid_k, rr_k, cc_k) in enumerate(zip(si.tolist(), sp_id[in_sp].tolist(), ri[in_sp].tolist(), ci[in_sp].tolist())):
+                        exit_p, exit_r, exit_c = [], [], []
+                        for p_k, nid_k, rr_k, cc_k in zip(si.tolist(), sp_id[in_sp].tolist(), ri[in_sp].tolist(), ci[in_sp].tolist()):
                             eta = hydro["basin_eta_trap"][nid_k]
                             alpha = hydro["basin_alpha"][nid_k]
                             s_val = sed[p_k]
                             trapped = eta * s_val
                             rem_s = s_val - trapped
-                            if r_surv[pos_s] > alpha:
+                            if alpha <= 1e-12:
                                 trapped += rem_s
                                 rem_s = 0.0
                                 alive[p_k] = False
                             else:
                                 sx, sy = hydro["basin_spill_xy"][nid_k]
-                                px[p_k] = np.clip(sx, 0.5, W - 1.5)
-                                py[p_k] = np.clip(sy, 0.5, H - 1.5)
+                                px[p_k] = np.clip(sx, 0.0, W - 1.0)
+                                py[p_k] = np.clip(sy, 0.0, H - 1.0)
                                 last_sp_nid[p_k] = nid_k
+                                hist[p_k] = -1
+                                hist[p_k, 0] = subcell(px[p_k], py[p_k])
+                                hist_ptr[p_k] = 1
+                                rs_k = int(np.clip(np.floor(py[p_k] + 0.5), 0, H - 1))
+                                cs_k = int(np.clip(np.floor(px[p_k] + 0.5), 0, W - 1))
+                                is_b = (rs_k <= 0) or (rs_k >= H - 1) or (cs_k <= 0) or (cs_k >= W - 1)
+                                if outlet_mask is not None:
+                                    is_b = is_b or bool(outlet_mask[rs_k, cs_k])
+                                if is_b:
+                                    exit_p.append(p_k)
+                                    exit_r.append(rs_k)
+                                    exit_c.append(cs_k)
                             sed[p_k] = rem_s
-                            if trapped > 1e-12:
+                            if trapped > 0.0:
                                 key = (nid_k, rr_k, cc_k)
                                 delta_deposits[key] = delta_deposits.get(key, 0.0) + trapped
+                        if exit_p:
+                            _exit_domain_particles(
+                                np.asarray(exit_p, dtype=np.int64),
+                                np.asarray(exit_r, dtype=np.int64),
+                                np.asarray(exit_c, dtype=np.int64),
+                            )
 
                 idx = np.flatnonzero(alive)
                 if idx.size == 0:
@@ -886,10 +1135,7 @@ def run_hybrid_eroder(
 
                 still_bad = vfm < 1e-9
                 if still_bad.any():
-                    bi = idx[still_bad]
-                    ep_exit_sed += float(sed[bi].sum())
-                    sed[bi] = 0.0
-                    alive[bi] = False
+                    _deposit_stalled_particles(idx[still_bad])
                     keep = ~still_bad
                     idx = idx[keep]
                     px_i, py_i, vfx, vfy, vfm = px_i[keep], py_i[keep], vfx[keep], vfy[keep], vfm[keep]
@@ -989,21 +1235,87 @@ def run_hybrid_eroder(
                 px[idx], py[idx] = nx, ny
 
             if alive.any():
-                ep_exit_sed += float(sed[alive].sum())
-                sed[alive] = 0.0
+                _deposit_stalled_particles(np.flatnonzero(alive))
 
-            l_dep, l_ov = _deposit_lake_pool(z, hydro, basin_sed_pool, delta_deposits)
+            l_dep, _l_ov, ov_by_nid, full_nids = _deposit_lake_pool(
+                z, hydro, basin_sed_pool, delta_deposits, return_details=True
+            )
             ep_dep_lake += l_dep
-            ep_exit_sed += l_ov
+            for nid_f in full_nids:
+                basin_full[nid_f] = True
+                pxs_f = hydro["basin_pixels"][nid_f]
+                if pxs_f is not None and pxs_f.size >= 8:
+                    need_hydro_refresh = True
+            if ov_by_nid:
+                nodes = hydro["tree"]["nodes"]
+                parent_pool = {}
+                for nid_o, ov_amt in ov_by_nid.items():
+                    if ov_amt <= 0.0:
+                        continue
+                    anc = _find_unfilled_basin(nodes[nid_o]["parent"])
+                    if anc >= 0:
+                        parent_pool[anc] = parent_pool.get(anc, 0.0) + ov_amt
+                        continue
+                    node = nodes[nid_o]
+                    sp_rc = node["spill_out_rc"] if node["spill_out_rc"] is not None else node["spill_rc"]
+                    if sp_rc is not None:
+                        sr, sc = sp_rc
+                        is_b = (sr <= 0) or (sr >= H - 1) or (sc <= 0) or (sc >= W - 1)
+                        if outlet_mask is not None:
+                            is_b = is_b or bool(outlet_mask[sr, sc])
+                        if is_b:
+                            if sea_level is not None and outlet_mask is not None:
+                                hr = max(sea_level - z[sr, sc], 0.0)
+                                d_c = min(ov_amt, hr)
+                                if d_c > 0.0:
+                                    z[sr, sc] += d_c
+                                    ep_dep_coast += d_c
+                                    ov_amt -= d_c
+                            ep_exit_sed += ov_amt
+                        else:
+                            _deposit_pit_fill_neighborhood(sr, sc, ov_amt)
+                    else:
+                        _deposit_pit_fill_neighborhood(H // 2, W // 2, ov_amt)
+                if parent_pool:
+                    p_dep, _, p_ov, p_full = _deposit_lake_pool(
+                        z, hydro, parent_pool, {}, return_details=True
+                    )
+                    ep_dep_lake += p_dep
+                    for nid_f in p_full:
+                        basin_full[nid_f] = True
+                        pxs_f = hydro["basin_pixels"][nid_f]
+                        if pxs_f is not None and pxs_f.size >= 8:
+                            need_hydro_refresh = True
+                    for nid_po, ov_amt in p_ov.items():
+                        if ov_amt <= 0.0:
+                            continue
+                        node = nodes[nid_po]
+                        sp_rc = node["spill_out_rc"] if node["spill_out_rc"] is not None else node["spill_rc"]
+                        sr, sc = sp_rc if sp_rc is not None else (H // 2, W // 2)
+                        is_b = (sr <= 0) or (sr >= H - 1) or (sc <= 0) or (sc >= W - 1)
+                        if outlet_mask is not None:
+                            is_b = is_b or bool(outlet_mask[sr, sc])
+                        if is_b:
+                            if sea_level is not None and outlet_mask is not None:
+                                hr = max(sea_level - z[sr, sc], 0.0)
+                                d_c = min(ov_amt, hr)
+                                if d_c > 0.0:
+                                    z[sr, sc] += d_c
+                                    ep_dep_coast += d_c
+                                    ov_amt -= d_c
+                            ep_exit_sed += ov_amt
+                        else:
+                            _deposit_pit_fill_neighborhood(sr, sc, ov_amt)
 
         total_eroded += ep_erode
         total_hill_dep += ep_dep_hill
         total_lake_dep += ep_dep_lake
         total_coast_dep += ep_dep_coast
         total_sed_exited += ep_exit_sed
+        total_sed_unplaced += ep_unplaced
 
         dz_net = float((z - z0).sum())
-        mass_err = abs(dz_net + total_sed_exited) / max(total_eroded, 1.0)
+        mass_err = abs(dz_net + total_sed_exited + total_sed_unplaced) / max(total_eroded, 1.0)
         n_sp = sum(
             1
             for st in hydro["eq"]["node_state"]
@@ -1012,7 +1324,7 @@ def run_hybrid_eroder(
         n_cl = sum(
             1
             for st in hydro["eq"]["node_state"]
-            if st is not None and st.get("active_mode") in ("dry", "eq_lake", "merged_closed")
+            if st is not None and st.get("active_mode") in ("dry", "eq_lake", "merged_closed", "saddle_borderline")
         )
         rec = dict(
             epoch=epoch,
@@ -1050,6 +1362,7 @@ def run_hybrid_eroder(
         total_lake_dep=total_lake_dep,
         total_coastal_dep=total_coast_dep,
         total_sed_exited=total_sed_exited,
+        total_sed_unplaced=total_sed_unplaced,
         total_time_s=time.time() - t_start,
     )
 

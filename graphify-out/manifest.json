@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "benchmarks/bias_test.py": {
-    "mtime": 1795706559.928611,
-    "seen": 1796031029.8367953,
-    "ast_hash": "5fb1eba419ae306cec6a39c4d757b09a",
+    "mtime": 1796162109.587342,
+    "seen": 1796162486.188569,
+    "ast_hash": "366fe25d8079e7db2ca4cfabc9a6c85e",
     "semantic_hash": ""
   },
   "benchmarks/run_orogeny_coupled.py": {
@@ -18,15 +18,15 @@
     "semantic_hash": ""
   },
   "benchmarks/test10_storm_micropits.py": {
-    "mtime": 1795872912.0270877,
-    "seen": 1796031029.8367953,
-    "ast_hash": "ea007f4b18c6fba25122cbed6ae7c09b",
+    "mtime": 1796162109.5883458,
+    "seen": 1796162486.188569,
+    "ast_hash": "83fcd99042556f6713a9193a52e504c4",
     "semantic_hash": ""
   },
   "benchmarks/test11_hungry_waters_infill.py": {
-    "mtime": 1795872835.2696342,
-    "seen": 1796031029.8367953,
-    "ast_hash": "1a6956bdbbe68c85d0bc628f1bb11889",
+    "mtime": 1796162109.58935,
+    "seen": 1796162486.188569,
+    "ast_hash": "2d9da7f65e870f923e95d7a3c1f689bc",
     "semantic_hash": ""
   },
   "benchmarks/test12_coupled_eroder.py": {
@@ -42,15 +42,15 @@
     "semantic_hash": ""
   },
   "benchmarks/test2_dag_extractor.py": {
-    "mtime": 1795707446.4893,
-    "seen": 1796031029.8367953,
-    "ast_hash": "d9b4a5e0b41955424794f6fc3cd581b7",
+    "mtime": 1796162109.58935,
+    "seen": 1796162486.188569,
+    "ast_hash": "598d5c7034d10d0f4a738584a1663cb7",
     "semantic_hash": ""
   },
   "benchmarks/test3_eroded_terrain.py": {
-    "mtime": 1795707676.265259,
-    "seen": 1796031029.8367953,
-    "ast_hash": "9325a025f34dfd9ce37bd8a28aec6cb6",
+    "mtime": 1796162109.5903518,
+    "seen": 1796162486.188569,
+    "ast_hash": "c2ff737a2a8c946a8fb9c28067357df2",
     "semantic_hash": ""
   },
   "benchmarks/test4_bowl_cascade.py": {
@@ -60,39 +60,39 @@
     "semantic_hash": ""
   },
   "benchmarks/test5_horn_decoupled.py": {
-    "mtime": 1795710771.1129298,
-    "seen": 1796031029.8367953,
-    "ast_hash": "08e290c9e8ca9481af4f4994336dfbe9",
+    "mtime": 1796162109.5903518,
+    "seen": 1796162486.188569,
+    "ast_hash": "24209e99acb8f5c6228e565842e58fec",
     "semantic_hash": ""
   },
   "benchmarks/test6_r1_mfd_field.py": {
-    "mtime": 1795711062.1074243,
-    "seen": 1796031029.8367953,
-    "ast_hash": "9c5e44c57e08a7654d56e9b10274bc2b",
+    "mtime": 1796162109.5903518,
+    "seen": 1796162486.188569,
+    "ast_hash": "66c3b46d551da9d4e78d36473a58b904",
     "semantic_hash": ""
   },
   "benchmarks/test7_hybrid_horn_mfd.py": {
-    "mtime": 1795711864.007275,
-    "seen": 1796031029.8367953,
-    "ast_hash": "30e8db456dc443f222ac4b4acb12b9a8",
+    "mtime": 1796162109.5913503,
+    "seen": 1796162486.188569,
+    "ast_hash": "641322216a490dbdec81d804c47d0c6f",
     "semantic_hash": ""
   },
   "benchmarks/test8_tree_and_micropits.py": {
-    "mtime": 1795870271.77606,
-    "seen": 1796031029.8367953,
-    "ast_hash": "29b2606e92f2d4f0d7981a070d427dbe",
+    "mtime": 1796162109.5913503,
+    "seen": 1796162486.188569,
+    "ast_hash": "e89de3b429f3bf5bd48c3d099e6dbfd9",
     "semantic_hash": ""
   },
   "benchmarks/test9_death_informed_hydrology.py": {
-    "mtime": 1795872128.6722827,
-    "seen": 1796031029.8367953,
-    "ast_hash": "b9217d746a6cf7bb07623ecf4f5963c0",
+    "mtime": 1796162109.5923467,
+    "seen": 1796162486.188569,
+    "ast_hash": "124aedcbc7b1b781a2a72bd13265ead5",
     "semantic_hash": ""
   },
   "benchmarks/verify_audit.py": {
-    "mtime": 1795731291.6250103,
-    "seen": 1796031029.8367953,
-    "ast_hash": "8ce658d7bf25609049e98230e6177a97",
+    "mtime": 1796162109.5929685,
+    "seen": 1796162486.188569,
+    "ast_hash": "dad5196aa51c4fec5f5fcd9494e43f1c",
     "semantic_hash": ""
   },
   "bowl_test_code/bowl.py": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "Readme.md": {
-    "mtime": 1796155762.034153,
-    "seen": 1796155769.193138,
-    "ast_hash": "71ccaf822b9f7e3515e4273180eddfcf",
+    "mtime": 1796164581.1148238,
+    "seen": 1796164594.9707246,
+    "ast_hash": "33ed3cb87c6ae3f1dafe1d418ebfcdd3",
     "semantic_hash": ""
   },
   "docs/BLOCKERS.md": {
@@ -216,15 +216,15 @@
     "semantic_hash": ""
   },
   "droplet_hydrology/ab_mcdonald.py": {
-    "mtime": 1796060991.5716023,
-    "seen": 1796134500.2126327,
-    "ast_hash": "d930f34b77e0ac45bd8fbc26c79cfbd7",
+    "mtime": 1796162109.1527088,
+    "seen": 1796162486.188569,
+    "ast_hash": "2c150fa4f5bfb858acc857cac75332a9",
     "semantic_hash": ""
   },
   "droplet_hydrology/death_infill_solver.py": {
-    "mtime": 1796133712.119879,
-    "seen": 1796134500.2126327,
-    "ast_hash": "4e91ed06275b5372fac33dd5d0af53a0",
+    "mtime": 1796162864.1014266,
+    "seen": 1796164561.6243966,
+    "ast_hash": "675b7500ba3ef6910de164d86a7ef0ad",
     "semantic_hash": ""
   },
   "droplet_hydrology/dem_loader.py": {
@@ -234,15 +234,15 @@
     "semantic_hash": ""
   },
   "droplet_hydrology/depression_tree.py": {
-    "mtime": 1796153233.6887684,
-    "seen": 1796154690.2882605,
-    "ast_hash": "2618fb7fc68a66e30fb1f86c3cae2fde",
+    "mtime": 1796162862.929031,
+    "seen": 1796164561.6243966,
+    "ast_hash": "03713b100ec9632d2ccaf76fe543e803",
     "semantic_hash": ""
   },
   "droplet_hydrology/sediment_infill.py": {
-    "mtime": 1795872756.4372766,
-    "seen": 1796034213.3260868,
-    "ast_hash": "00078d97aab1a3875ccb001b0a89ae96",
+    "mtime": 1796162866.5892966,
+    "seen": 1796164561.6243966,
+    "ast_hash": "a4bf59eba8440941331ab27f5d1e07fd",
     "semantic_hash": ""
   },
   "droplet_hydrology/sim.py": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "pyproject.toml": {
-    "mtime": 1796134439.9841418,
-    "seen": 1796134500.2126327,
-    "ast_hash": "2225e193f601c4484bd697f9e23c2e83",
+    "mtime": 1796156643.3687682,
+    "seen": 1796160428.2967596,
+    "ast_hash": "4928503fc033069f8b3e15b0cd643b08",
     "semantic_hash": ""
   },
   "soillib/example/dem_condition.py": {
@@ -618,9 +618,9 @@
     "semantic_hash": ""
   },
   "docs/MCDONALD2026_INSIGHTS.md": {
-    "mtime": 1796053691.9557593,
-    "seen": 1796053883.7595127,
-    "ast_hash": "7669106d749bec5b67100988ef2e972d",
+    "mtime": 1796162109.5929685,
+    "seen": 1796162486.188569,
+    "ast_hash": "6540ed6fa6ab8019ee1d16f6bcb1c3fb",
     "semantic_hash": ""
   },
   "docs/PREREGISTRATION_MCDONALD2026.md": {
@@ -708,15 +708,15 @@
     "semantic_hash": ""
   },
   "droplet_hydrology/hybrid_eroder.py": {
-    "mtime": 1796060958.1794372,
-    "seen": 1796134500.2126327,
-    "ast_hash": "ee0d54f665698a421a72773d8ce10126",
+    "mtime": 1796162922.4556494,
+    "seen": 1796164561.6243966,
+    "ast_hash": "d8b04322b69db797f27eb60b54ed9d64",
     "semantic_hash": ""
   },
   "docs/HYBRID-RESULT.md": {
-    "mtime": 1796053689.3547275,
-    "seen": 1796053883.7595127,
-    "ast_hash": "d69c823c42b2815a7de004e031780a03",
+    "mtime": 1796162109.5929685,
+    "seen": 1796162486.188569,
+    "ast_hash": "81132c06ac05fa223655dcd45b6e7453",
     "semantic_hash": ""
   },
   "benchmarks/test13_merge_bias.py": {
@@ -741,6 +741,18 @@
     "mtime": 1796152600.3307867,
     "seen": 1796154690.2882605,
     "ast_hash": "77c4125537e5ef08817a3cf376f00e5e",
+    "semantic_hash": ""
+  },
+  "benchmarks/run_readme_benchmarks.py": {
+    "mtime": 1796162109.5883458,
+    "seen": 1796162486.188569,
+    "ast_hash": "b5952e6fde6344b626cea35bb492bcba",
+    "semantic_hash": ""
+  },
+  "benchmarks/README_TABLES.md": {
+    "mtime": 1796164548.7977934,
+    "seen": 1796164561.6243966,
+    "ast_hash": "ec9431ba028caf87b39ddd2bc11cce7a",
     "semantic_hash": ""
   }
 }

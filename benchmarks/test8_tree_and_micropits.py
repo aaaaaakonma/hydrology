@@ -17,12 +17,15 @@ import sys
 import time
 import numpy as np
 
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\droplet_extraction_code__1_")
-sys.path.insert(0, r"E:\schizo-pull\Droplet hydrology\benchmarks")
+_BENCH = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_BENCH)
+for _p in (_ROOT, _BENCH):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-import sim  # noqa: E402
-from dem_loader import load_dem_suite  # noqa: E402
-from depression_tree import build_depression_tree, NB8  # noqa: E402
+from droplet_hydrology import sim  # noqa: E402
+from droplet_hydrology.dem_loader import load_dem_suite  # noqa: E402
+from droplet_hydrology.depression_tree import build_depression_tree, NB8  # noqa: E402
 from test4_bowl_cascade import make_cascade_terrain  # noqa: E402
 
 
@@ -161,7 +164,7 @@ def test_cascade_tree():
 def test_real_dems():
     print("\n=== CHECK 2: REAL DEMS — VOLUME EXACTNESS & MICRO-PIT vs MACRO-BASIN AUDIT ===")
     dems = load_dem_suite()
-    cache_dir = r"E:\schizo-pull\Droplet hydrology\benchmarks\_dem_cache"
+    cache_dir = os.path.join(_BENCH, "_dem_cache")
     for nm in ["ot_badlands", "ot_canyon", "ot_meander"]:
         dems[nm] = np.load(os.path.join(cache_dir, f"{nm}_COP30.npy"))
 
