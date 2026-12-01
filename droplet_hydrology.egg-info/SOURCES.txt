@@ -1,13 +1,12 @@
 pyproject.toml
 droplet_hydrology/__init__.py
 droplet_hydrology/ab_mcdonald.py
-droplet_hydrology/coupled_eroder.py
 droplet_hydrology/death_infill_solver.py
 droplet_hydrology/dem_loader.py
 droplet_hydrology/depression_tree.py
+droplet_hydrology/hybrid_eroder.py
 droplet_hydrology/sediment_infill.py
 droplet_hydrology/sim.py
-droplet_hydrology/sim2.py
 droplet_hydrology.egg-info/PKG-INFO
 droplet_hydrology.egg-info/SOURCES.txt
 droplet_hydrology.egg-info/dependency_links.txt
