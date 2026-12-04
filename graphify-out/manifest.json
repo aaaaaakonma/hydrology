@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "benchmarks/bias_test.png": {
-    "mtime": 1795706559.8630848,
-    "seen": 1796031029.8367953,
-    "ast_hash": "27ee14fbec5c90e7f8478cf97dbcd3f2",
+    "mtime": 1796164816.158377,
+    "seen": 1796308858.3237624,
+    "ast_hash": "5f0889ca505c8dda444121803c7205e5",
     "semantic_hash": ""
   },
   "procgen/orogeny_eroded_preview.png": {
@@ -753,6 +753,12 @@
     "mtime": 1796164548.7977934,
     "seen": 1796164561.6243966,
     "ast_hash": "ec9431ba028caf87b39ddd2bc11cce7a",
+    "semantic_hash": ""
+  },
+  "droplet_hydrology_monolith.py": {
+    "mtime": 1796308793.582573,
+    "seen": 1796308858.3228204,
+    "ast_hash": "f26b6cb56baa25681e8c66f8a0f32926",
     "semantic_hash": ""
   }
 }
